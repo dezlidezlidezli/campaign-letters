@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Letters</title>
+<meta name="description" content="Make a free page where people answer one question and send their own letter to the people deciding. Every letter reads differently.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Archivo:wdth,wght@62..100,500..900&display=swap">
+<link rel="stylesheet" href="/build/style.css">
+<style>
+  .land { max-width: var(--wrap); margin: 0 auto; padding: 24px var(--margin) 72px; display: grid; gap: 64px; }
+  .hero { background: var(--c1); color: #fff; border-radius: 20px; padding: clamp(32px, 6vw, 72px); display: grid; gap: 22px; }
+  .hero h1 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; letter-spacing: -.02em; line-height: .92; font-size: clamp(52px, 9vw, 120px); max-width: 11ch; }
+  .hero p { font-size: clamp(18px, 2vw, 22px); max-width: 44ch; opacity: .94; }
+  .hero .btn { background: #fff; color: var(--c1); border-color: #fff; }
+  .hero .btn.quiet { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
+  .hero .btn.quiet:hover { background: rgba(255,255,255,.12); }
+  .sec { display: grid; gap: 20px; }
+  .sec > h2 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -.015em; }
+  .sec > p { font-size: 18px; color: var(--text-2); max-width: 60ch; }
+  .demo { display: grid; gap: 20px; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); align-items: start; }
+  .demo-form { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 22px; display: grid; gap: 16px; }
+  .demo-form h3 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: 24px; }
+  .demo-form label.o { display: flex; gap: 10px; align-items: center; font-size: 16px; cursor: pointer; }
+  .demo-letter { background: #fff; border: 1px solid var(--hair); border-radius: var(--r); padding: 26px 28px; box-shadow: 0 1px 0 var(--hair), 0 18px 40px -24px rgba(27,25,22,.35); display: grid; gap: 14px; min-height: 420px; }
+  .demo-letter .subj { font-weight: 600; font-size: 15px; color: var(--muted); }
+  .demo-letter .subj b { color: var(--text); }
+  .demo-letter pre { margin: 0; white-space: pre-wrap; font: 16px/1.6 var(--body); }
+  .demo-letter mark { background: #ffe680; padding: 0 2px; }
+  .demo-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .nots { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .nots li { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 18px 20px; font-size: 16px; }
+  .nots b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .end { background: var(--c5); color: #fff; border-radius: 20px; padding: clamp(28px, 5vw, 56px); display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .end h2 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(34px, 5vw, 60px); letter-spacing: -.015em; line-height: .95; }
+  .end .btn { background: #fff; color: var(--c5); border-color: #fff; }
+  @media (max-width: 820px) { .demo { grid-template-columns: minmax(0, 1fr); } .demo-letter { min-height: 0; padding: 20px; } }
+</style>
+</head>
+<body>
+<div class="top"><div class="bar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Campaign Letters</a><a class="btn sm" href="/build/">Start a campaign</a></div></div>
+
+<main class="land">
+  <section class="hero">
+    <h1>Write to the people deciding.</h1>
+    <p>Make a free page where people answer one question and send their own letter. Every letter reads differently.</p>
+    <div class="row"><a class="btn" href="/build/">Start a campaign</a><a class="btn quiet" href="https://saveourmidsems.github.io/" target="_blank" rel="noopener">See a live campaign</a></div>
+  </section>
+
+  <section class="sec" aria-labelledby="try">
+    <h2 id="try">Try it</h2>
+    <p>This is Save Our Midsems, a real campaign at ANU. Tick what applies and watch the letter change.</p>
+    <div class="demo">
+      <div class="demo-form">
+        <h3 id="q"></h3>
+        <div id="opts" class="stack" style="gap:10px"></div>
+        <label class="f">Your first name<input type="text" id="nm" placeholder="e.g. Alex" autocomplete="off"></label>
+      </div>
+      <div class="demo-letter" aria-live="polite">
+        <div class="demo-bar"><span class="subj">Subject: <b id="subj"></b></span><button class="btn quiet sm" id="again" type="button">Another version</button></div>
+        <pre id="body"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <div class="howto">
+      <div><span class="howto-n">1</span><b>Add what you have</b><p>Emails, statements, notes. We find the key points.</p></div>
+      <div><span class="howto-n">2</span><b>Shape it</b><p>The question people answer and the points their letters make.</p></div>
+      <div><span class="howto-n">3</span><b>No two letters alike</b><p>Every paragraph comes in several versions.</p></div>
+      <div><span class="howto-n">4</span><b>Publish a free page</b><p>People send from their own email, on their phone.</p></div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="not">
+    <h2 id="not">What it won't do</h2>
+    <ul class="nots">
+      <li><b>Send on anyone's behalf</b>Every letter goes from the writer's own email, in their own name.</li>
+      <li><b>Track anyone</b>No tracking pixels, no accounts for writers. Letters are counted by a copy to your inbox, and the page says so.</li>
+      <li><b>Cost anything</b>Pages are hosted free on GitHub. No card needed.</li>
+    </ul>
+  </section>
+
+  <section class="end">
+    <h2>Got a decision<br>to push back on?</h2>
+    <a class="btn" href="/build/">Start a campaign</a>
+  </section>
+</main>
+
+<script type="module">
+  import { composeLetter } from "/engine/compose.mjs";
+  const esc = (s) => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const { C, question } = await (await fetch("/examples/save-our-midsems.json")).json();
+  let seed = Math.random().toString(36).slice(2, 10);
+  document.getElementById("q").textContent = question;
+  document.getElementById("opts").innerHTML = C.lead.options.map((o, i) => `<label class="o"><input type="checkbox" value="${o.id}"${i === 0 ? " checked" : ""}> ${esc(o.label)}</label>`).join("");
+  function draw() {
+    const uses = [...document.querySelectorAll("#opts input:checked")].map(i => i.value);
+    const L = composeLetter(C, seed, { name: document.getElementById("nm").value, uses, option: C.recipients[0].id });
+    document.getElementById("subj").textContent = L.subject;
+    document.getElementById("body").innerHTML = esc(L.body).split(L.nameSlot).join(`<mark>${L.nameSlot}</mark>`);
+  }
+  document.querySelector(".demo-form").addEventListener("input", draw);
+  document.getElementById("again").addEventListener("click", () => { seed = Math.random().toString(36).slice(2, 10); draw(); });
+  draw();
+</script>
+</body>
+</html>

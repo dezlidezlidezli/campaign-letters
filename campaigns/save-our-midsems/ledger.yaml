@@ -1,0 +1,54 @@
+# Fact ledger: every factual claim the Save Our Midsems letters can make.
+# status: verified (source URL checked), brief (from Malakai's brief), unverified (must NOT appear in letters).
+# Rebuilt from the October 2026 handover. Source URLs for the calendar claims weren't kept, so
+# they're marked "brief" until re-checked against the published ANU 2027 academic calendar.
+
+claims:
+  - id: proposal
+    claim: ANU plans to move centrally supported mid-semester exams into the mid-semester teaching break from Semester 1, 2027.
+    status: brief
+    used_in: [intro, pools.topics, pools.ask_first, pools.subjects]
+
+  - id: no-consultation
+    claim: Students were not consulted before the proposal was developed.
+    status: brief
+    used_in: [arguments.consult]
+
+  - id: justification
+    claim: The stated justification is a shortage of venues for growing demand for centrally supported mid-semester exams, with a proposal to lower the threshold for central support from 100 to 20 students.
+    status: brief
+    used_in: [arguments.evidence]
+
+  - id: no-public-data
+    claim: No projections of exam demand or venue capacity for Semester 1, 2027 have been made public.
+    status: brief
+    used_in: [arguments.evidence, asks]
+
+  - id: break-dates
+    claim: The Semester 1, 2027 teaching break runs 5 to 16 April, between teaching weeks 6 and 7.
+    status: brief
+    note: Re-check against the published 2027 academic calendar; source URL not recorded in the handover.
+    used_in: [visual]
+
+  - id: exam-weeks
+    claim: The published 2027 calendar already sets two mid-semester exam weeks, starting 29 March and 19 April.
+    status: brief
+    note: Re-check against the published 2027 academic calendar; source URL not recorded in the handover.
+    used_in: [arguments.uncertain.extra]
+
+  - id: anusa-ready
+    claim: ANUSA is ready to work with the University on this.
+    status: brief
+    note: ANUSA's own position. Earlier wording also spoke for the student members of Academic Board, who hadn't agreed; that was removed.
+    used_in: [arguments.consult.extra]
+
+  # Removed during the October 2026 fact-check. Kept here so they aren't re-added.
+  - id: visa-hours
+    claim: Exams in the break could affect international students' visa work-hour limits.
+    status: unverified
+    note: Removed. At least one migration guide treats breaks inside a teaching period as "in session", so the line implied a right students probably don't have.
+
+  - id: student-hub-ecas
+    claim: Student Hub is already struggling with extenuating circumstances applications.
+    status: unverified
+    note: Removed. Nothing public supported it.

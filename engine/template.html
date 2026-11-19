@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html{-webkit-text-size-adjust:100%}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}img{max-width:100%}</style>
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{site_url}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:image" content="{{site_url}}og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{og_alt}}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{site_url}}og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{font_link}}">
+<style>
+/* Layout: flat poster band up top, then a plain two-column form | email draft that stacks on phones. */
+:root {
+  --paper: #ffffff;
+  --surface: #f6f7f9;
+  --ink: #111418;
+  --muted: #5b6068;
+  --line: #d4d8de;
+  --band: {{color_band}};
+  --band-ink: {{color_band_ink}};
+  --accent: {{color_accent}};
+  --accent-ink: #ffffff;
+  --warn: #b3261e;
+
+  --display: {{display_stack}};
+  --radius: {{radius}};
+  --h1-stretch: {{display_stretch}};
+  --h1-weight: {{display_weight}};
+  --h1-case: {{display_case}};
+  --h1-leading: {{display_leading}};
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131518; --surface: #1b1e23; --ink: #eceef1; --muted: #a3a9b3; --line: #30353d;
+    --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131518; --surface: #1b1e23; --ink: #eceef1; --muted: #a3a9b3; --line: #30353d;
+  --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 1rem; line-height: 1.5; }
+.wrap {
+  max-width: 1100px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--accent); }
+
+/* ---------- Poster band ---------- */
+.band { background: var(--band); color: var(--band-ink); }
+.band-in { padding-block: 32px 28px; display: grid; gap: 16px; }
+h1 {
+  font-family: var(--display);
+  font-stretch: var(--h1-stretch);
+  font-weight: var(--h1-weight);
+  text-transform: var(--h1-case);
+  font-size: clamp(3.2rem, 13vw, 7rem);
+  line-height: var(--h1-leading);
+  letter-spacing: -.005em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lede { font-size: 1.08rem; max-width: 60ch; margin: 0; }
+
+/* What's at stake: a strip of cells with one highlighted block */
+.strip { display: grid; gap: 6px; max-width: 720px; margin-top: 6px; }
+.weeks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); border: 1px solid rgba(255,255,255,.55); border-color: color-mix(in srgb, var(--band-ink) 55%, transparent); }
+.wk {
+  font-size: .75rem; text-align: center; padding-block: 7px; border-right: 1px solid rgba(255,255,255,.35);
+  border-right-color: color-mix(in srgb, var(--band-ink) 35%, transparent);
+  font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden;
+}
+.wk:last-child { border-right: 0; }
+.wk.brk { background: var(--band-ink); color: var(--band); font-weight: 800; letter-spacing: .06em; }
+.strip-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: .82rem; opacity: .85; }
+{{visual_css}}
+
+/* ---------- Body ---------- */
+main.bench { display: grid; gap: 28px; padding-block: 30px 44px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 920px) {
+  main.bench { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: start; gap: 40px; }
+  .draft { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+}
+
+form { display: grid; gap: 26px; min-width: 0; }
+fieldset { border: 0; border-top: 2px solid var(--ink); margin: 0; padding: 10px 0 0; display: grid; gap: 12px; min-width: 0; }
+legend {
+  font-family: var(--display); font-stretch: 75%; font-weight: 800; text-transform: var(--h1-case);
+  font-size: 1.35rem; letter-spacing: .01em; padding: 0 8px 0 0;
+}
+
+.row { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field > label, .lbl { font-weight: 700; font-size: .93rem; }
+input[type=text], select, textarea {
+  font: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--muted); border-radius: var(--radius); padding: 8px 10px; width: 100%;
+}
+textarea { min-height: 100px; resize: vertical; }
+input[type=text]:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 17px; height: 17px; margin: 2px 0 0; flex: none; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.chips { display: grid; gap: 6px 18px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.chip { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-size: .95rem; }
+#uses .chip { font-size: 1.02rem; }
+.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+
+.seg { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.seg label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; font-weight: 700; }
+
+.more { border-top: 2px solid var(--ink); padding-top: 10px; }
+.more summary { cursor: pointer; font-family: var(--display); font-stretch: 75%; font-weight: 800; text-transform: var(--h1-case); font-size: 1.35rem; }
+.more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.more-in { display: grid; gap: 16px; padding-top: 12px; }
+
+/* ---------- Email draft ---------- */
+.draft { background: var(--surface); border: 1px solid var(--line); min-width: 0; display: grid; }
+.draft-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--line);
+}
+.draft-head h2 { font-family: var(--display); font-stretch: 75%; font-weight: 800; text-transform: var(--h1-case); font-size: 1.2rem; margin: 0; }
+.hdrs { display: grid; border-bottom: 1px solid var(--line); background: var(--paper); }
+.hdr {
+  display: grid; grid-template-columns: 4.4em minmax(0, 1fr) auto; gap: 10px; align-items: start;
+  padding: 7px 14px; border-bottom: 1px solid var(--line);
+}
+.hdr:last-child { border-bottom: 0; }
+.hdr .k { font-size: .85rem; color: var(--muted); padding-top: 2px; }
+.hdr .v { font-size: .9rem; word-break: break-word; min-width: 0; }
+.hdr .v.addr { font-family: var(--mono); font-size: .78rem; padding-top: 3px; }
+.hdr .v.subj { font-weight: 700; }
+.letter {
+  margin: 0; padding: 16px 14px 20px; white-space: pre-wrap; word-break: break-word; background: var(--paper);
+  font-family: var(--body); font-size: .95rem; line-height: 1.55; max-height: 62vh; overflow-y: auto; min-width: 0;
+}
+.letter mark { background: #ffe680; color: #111418; padding: 0 2px; }
+
+.actions { display: grid; gap: 10px; padding: 12px 14px 14px; border-top: 1px solid var(--line); }
+.status { font-size: .9rem; margin: 0; color: var(--muted); min-height: 1.4em; }
+.status.bad { color: var(--warn); font-weight: 700; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn {
+  font: inherit; font-weight: 700; font-size: .92rem; border-radius: var(--radius); padding: 9px 13px; cursor: pointer;
+  border: 1px solid var(--accent); background: var(--paper); color: var(--accent); text-decoration: none;
+  display: inline-flex; align-items: center; line-height: 1.2;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn:hover { text-decoration: underline; }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn[aria-disabled="true"], .btn:disabled { opacity: .4; pointer-events: none; }
+.btn.sm { padding: 3px 8px; font-size: .8rem; font-weight: 600; }
+.fine { font-size: .84rem; color: var(--muted); margin: 0; }
+.more-addrs { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.more-addrs:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.share { display: grid; gap: 8px; border: 1px solid var(--accent); padding: 10px 12px; background: var(--paper); }
+.share-q { margin: 0; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: var(--radius); font-weight: 700; font-size: .9rem;
+  opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 20;
+}
+.toast.on { opacity: 1; }
+
+@media (max-width: 480px) {
+  .wk { font-size: .62rem; }
+  .hdr { grid-template-columns: 3.6em minmax(0, 1fr) auto; padding-inline: 10px; }
+  .letter { padding-inline: 10px; max-height: none; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+<link rel="canonical" href="{{site_url}}">
+</head>
+<body>
+<header class="band">
+  <div class="wrap band-in">
+    <h1>{{headline}}</h1>
+    <p class="lede">{{intro}}</p>
+{{visual_html}}
+  </div>
+</header>
+
+<div class="wrap">
+
+  <main class="bench">
+    <form id="f" novalidate>
+      <fieldset>
+        <legend>{{lead_question}}</legend>
+        <div class="chips" id="uses" role="group" aria-label="{{lead_aria}}">{{lead_options}}</div>
+{{plans_html}}
+      </fieldset>
+
+      <fieldset>
+        <legend><label for="name">Your first name</label></legend>
+        <input type="text" id="name" autocomplete="given-name" placeholder="{{name_placeholder}}">
+      </fieldset>
+
+      <fieldset>
+        <legend>Send it to</legend>
+        <div class="seg" role="radiogroup" aria-label="Recipient list">{{recipient_options}}</div>
+      </fieldset>
+
+      <details class="more" id="more">
+        <summary>Make it more personal</summary>
+        <div class="more-in">
+{{personal_html}}
+        </div>
+      </details>
+    </form>
+
+    <section class="draft" aria-labelledby="draftTitle">
+      <div class="draft-head">
+        <h2 id="draftTitle">Your letter</h2>
+        <button type="button" class="btn sm" id="reword">Reword</button>
+      </div>
+      <div class="hdrs">
+        <div class="hdr"><span class="k">To</span><span class="v addr" id="oTo"></span><button type="button" class="btn sm" data-copy="to">Copy</button></div>
+        <div class="hdr" id="ccRow"><span class="k">Cc</span><span class="v addr" id="oCc"></span><button type="button" class="btn sm" data-copy="cc">Copy</button></div>
+        <div class="hdr"><span class="k">Subject</span><span class="v subj" id="oSubj"></span><button type="button" class="btn sm" data-copy="subject">Copy</button></div>
+      </div>
+      <pre class="letter" id="oBody" aria-live="polite"></pre>
+      <div class="actions">
+        <p class="status" id="status"></p>
+        <div class="btns">
+          <a class="btn primary" id="outlookApp" hidden>Open in Outlook app</a>
+          <a class="btn primary" id="mailto">Open in email app</a>
+          <button type="button" class="btn" data-copy="body" id="copyLetter">Copy letter</button>
+        </div>
+        <div class="share" id="share" hidden>
+          <p class="share-q"><b>Sent it?</b> Send this to a friend.</p>
+          <div class="btns">
+            <button type="button" class="btn primary" id="shareBtn" hidden>Share</button>
+            <button type="button" class="btn" id="copyLink">Copy link</button>
+          </div>
+        </div>
+        <p class="fine">{{fine_print}}Letters sent from these buttons are Bcc'd to the campaign so we can count them.</p>
+      </div>
+    </section>
+  </main>
+
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*@@RUNTIME@@*/
+</script>
+</body>
+</html>

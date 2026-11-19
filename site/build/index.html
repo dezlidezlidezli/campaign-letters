@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Letters: builder</title>
+<meta name="description" content="Build a letter-writing campaign page in an afternoon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Archivo:wdth,wght@62..100,500..900&family=Fraunces:opsz,wght@9..144,700..900&family=Bricolage+Grotesque:opsz,wght@12..96,700..800&family=Anton&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top"><div class="bar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Campaign Letters</a><span class="saved" id="saved" aria-live="polite"></span></div></div>
+<div class="app">
+  <nav aria-label="Steps"><ol class="steps" id="steps"></ol></nav>
+  <main class="panel" id="panel"></main>
+</div>
+<dialog class="guide" id="guide" aria-label="Guide"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

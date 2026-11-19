@@ -1,0 +1,389 @@
+# Save Our Midsems: campaign content.
+# Everything campaign-specific lives here. The engine (engine/) never changes per campaign.
+# Format notes: docs/CONTENT.md. Every factual claim below is in ledger.yaml.
+
+slug: save-our-midsems
+site_url: https://saveourmidsems.github.io/
+storage_prefix: som          # keeps existing visitors' seeds and drafts (som_seed, som-draft-v1)
+lang: en-AU
+
+# ---------- Identity ----------
+title: Save Our Midsems
+headline: Save our midsems
+intro: "ANU wants to move mid-semester exams into the teaching break from 2027, without asking students."
+description: "ANU wants to move mid-semester exams into the teaching break from 2027. Write to the people deciding in two minutes."
+og_alt: "Save Our Midsems: keep exams out of the mid-semester break"
+og_tagline: Keep exams out of the mid-semester break
+share_text: "Two minutes to tell ANU to keep exams out of the mid-semester break:"
+fine_print: "Use your ANU email. If a button doesn't work, copy and paste instead."
+
+colors:
+  band: "#2140c4"
+  band_ink: "#ffffff"
+  accent: "#2140c4"
+  accent_dark: "#8fa4ff"
+
+# What's at stake: a strip of cells, one of them highlighted.
+visual:
+  type: strip
+  label: "Semester 1, 2027: teaching weeks 1 to 6, a two-week teaching break from 5 to 16 April, then weeks 7 to 12."
+  cells: ["1", "2", "3", "4", "5", "6", { label: BREAK, span: 2, highlight: true }, "7", "8", "9", "10", "11", "12"]
+  caption: ["Semester 1, 2027", "Break: 5–16 April"]
+
+# ---------- Sending and counting ----------
+campaign_inbox: sa.gensec+midsems-campaign@anu.edu.au
+subject_keyword: null        # open decision: set one word every subject must contain
+do_not_mention: [PARSA]
+
+# ---------- Form ----------
+name_placeholder: e.g. Alex
+
+lead:
+  question: What do you use the break for?
+  aria_label: What you use the break for
+  max_supporting: 3          # up to this many further ticks become supporting points
+  options:
+    - { id: family, label: Visiting family,         argument: family,    text: visit family }
+    - { id: work,   label: Paid work,               argument: work,      text: pick up extra shifts so I can cover rent and bills }
+    - { id: study,  label: Catching up on study,    argument: study,     text: catch up on readings and get ahead of major assessments }
+    - { id: rest,   label: Rest and mental health,  argument: wellbeing, text: rest and look after my mental health }
+    - { id: place,  label: Placement or internship, argument: placement, text: "complete placement, internship or volunteering commitments" }
+    - { id: care,   label: Caring for someone,      argument: care,      text: meet my caring responsibilities }
+  # Optional extra checkbox under the lead question. Adds one line to the personal paragraph.
+  plans:
+    label: "I've already made plans for the April 2027 break"
+    lines:
+      - "I have already made plans for the April 2027 break, and this change would put them at risk."
+      - "My plans for the April 2027 break are already in place, and this change would upend them."
+      - "I have already planned around the April 2027 break."
+  # The personal paragraph: "<lead> <option texts joined>. [plans line] [tail]". An empty tail means none.
+  leads:
+    - "The break is not spare time for me. I use it to"
+    - "Like many students, I rely on the break. I use it to"
+    - "For me, the mid-semester break is essential. It is when I"
+    - "I use those two weeks to"
+    - "In the break I usually"
+  tails:
+    - "An exam in the middle of it would mean giving up at least one of these."
+    - "Putting exams inside the break would take that away."
+    - "Exams in the break would make that impossible."
+    - "I do not see how I could do that with exams in the way."
+    - ""
+
+# How the writer describes themselves in the opener: "I am <who>."
+writer:
+  default: a student at ANU
+  noun: student
+  group_prefix: in the
+  suffix: at ANU
+
+personal:
+  year:
+    label: Year of study
+    options:
+      - { value: first-year undergraduate student,  label: First-year undergraduate }
+      - { value: second-year undergraduate student, label: Second-year undergraduate }
+      - { value: third-year undergraduate student,  label: Third-year undergraduate }
+      - { value: later-year undergraduate student,  label: Fourth year or later (undergraduate) }
+      - { value: postgraduate coursework student,   label: Postgraduate coursework }
+  group:
+    label: College
+    options:
+      - College of Arts and Social Sciences
+      - College of Asia and the Pacific
+      - College of Business and Economics
+      - College of Law, Governance and Policy
+      - College of Science and Medicine
+      - College of Systems and Society
+  identities:
+    label: Any of these apply?
+    options:
+      - id: intl
+        label: "I'm an international student"
+        lines:
+          - "As an international student, the break is often my only realistic chance to see family during semester. Flights home are expensive and need to be booked months ahead, which is impossible if an exam could fall anywhere in those two weeks."
+          - "I am an international student, and my family is overseas. The teaching break is the one time during semester I can afford to fly home, but only if I can book in advance with confidence. Exams in the break would take that away."
+      - id: regional
+        label: "I'm from a regional or rural area"
+        lines:
+          - "I am from a regional area. Getting home is a long and expensive trip, and the mid-semester break is the only window during semester long enough to make it worthwhile. An exam in the middle of it would leave me without time at home for the whole semester."
+          - "As a regional student, going home takes real time and money. The two-week break is what makes that trip possible during semester, and it is when I reconnect with family, community and work back home."
+      - id: disabled
+        label: "I'm a disabled student"
+        lines:
+          - "As a disabled student, I rely on the break to manage my health, attend appointments and recover from the first half of semester. Exams in the break, at uncertain times, would make that much harder, on top of the work already involved in arranging exam adjustments."
+          - "I am a disabled student. The break is when I catch up on medical appointments and recover so I can manage the rest of semester. Losing it, or not knowing which days I will have, puts students like me at a further disadvantage."
+  own_words_placeholder: How would this affect you?
+  student_number: { label: Student number, placeholder: u1234567 }
+
+# ---------- Arguments ----------
+# primary: 2-3 paragraph variants (at least one first-person). extra: optional follow-ups.
+# secondary: one-line supporting versions (at least one first-person).
+arguments:
+  consult:
+    label: No student consultation
+    primary:
+      - "Above all, a change of this scale has been developed without consulting students. The teaching break is a fixed point that students build their semesters around, and it should not be redesigned without hearing from the people who rely on it."
+      - "My greatest concern is that students have not been consulted. Changing what the mid-semester break is for affects every student who sits a centrally supported exam, and we deserve a say before a decision is made, not after it."
+      - "I was never asked about this change, and as far as I can tell, neither were other students. Changing what the break is for affects every student who sits a centrally supported exam, and we deserve a say before a decision is made."
+    extra:
+      - "ANUSA is ready to work with the University on this. Student wellbeing should be part of the design of major structural changes from the start, not an afterthought."
+      - "Students should be partners in decisions about how our semester is structured. Consulting us now, before anything is locked in, would show that student wellbeing is being taken seriously."
+    secondary:
+      - "A change of this scale is being made without consulting the students it affects."
+      - "Students have not been consulted, and on a change this large we should have been."
+      - "I was never asked about this, and I should have been."
+  wellbeing:
+    label: Student wellbeing and mental health
+    primary:
+      - "My main concern is student wellbeing. The break falls at the most demanding point of the semester, just as assessments begin to pile up. Without a genuine pause, students will go from week 1 to the end of exams without a real chance to recover, and burnout will rise."
+      - "The mid-semester break exists to protect student wellbeing. It is the one point in a long semester where students can rest, reset and catch up. Filling it with exams removes that protection at the time students need it most."
+      - "For me, the break is what makes the rest of semester manageable. By the middle of semester I am worn down, and those two weeks are when I rest and recover. If exams go inside it, I lose the only real pause I get."
+    extra:
+      - "We have seen what happens when wellbeing is treated as an afterthought in major decisions, and the University should not repeat that here."
+      - "Any change to the structure of the semester should be assessed for its effect on student mental health before it goes ahead."
+    secondary:
+      - "Exams in the break would remove the one real pause in the semester, which many students need to protect their mental health."
+      - "Students would lose the only point in semester where they can properly rest and recover."
+      - "I would lose the only real chance I get to rest during semester."
+  work:
+    label: Work and the cost of living
+    primary:
+      - "Many students use the break to work. With the cost of living in Canberra as high as it is, extra shifts during the break are how a lot of students keep up with rent and bills. Exams in the break would force students to choose between their income and their assessment."
+      - "For many students, the break is when they earn the money that gets them through the rest of semester. Scheduling exams in it, with no certainty about the date, makes it impossible to commit to shifts, and it hits hardest the students already struggling with the cost of living."
+      - "I work during the break to cover rent and bills, and those extra shifts carry me through the rest of semester. If exams can fall anywhere in those two weeks, I cannot commit to shifts, and I lose income I rely on."
+    extra:
+      - "Employers need notice. If students do not know when their exams will be until late in semester, they cannot plan work around them."
+      - "Students who work to support themselves should not be penalised for it by the way the semester is structured."
+    secondary:
+      - "Students who work through the break to cover rent and living costs would be put in an impossible position."
+      - "It would be much harder for students who rely on working during the break to make ends meet."
+      - "I would lose shifts I rely on to cover rent and bills."
+  family:
+    label: Visiting family and travel home
+    primary:
+      - "The break is often the only time during semester that students from interstate, regional areas and overseas can go home. An exam in the middle of it, or even the possibility of one, rules that out."
+      - "For students whose families live interstate, in regional Australia or overseas, the teaching break is the one chance to go home during semester. Placing exams inside it makes that trip impossible or forces students to cut it short."
+      - "The break is often the only time during semester I can get home to my family. With an exam somewhere in those two weeks, or even the chance of one, I would not be able to plan that trip."
+    extra:
+      - "International students are hit hardest. Flights home are expensive and need to be booked well in advance, which is not possible without knowing when exams will fall."
+      - "Time with family is not a luxury. For many students far from home it is what keeps them going through semester."
+    secondary:
+      - "Students who travel home during the break, including interstate and international students, would lose that chance."
+      - "Students from interstate, regional areas and overseas would lose their only chance to see family during semester."
+      - "I would lose my only chance during semester to see my family."
+  uncertain:
+    label: No certainty about when exams fall
+    primary:
+      - "In practice, this proposal turns a 12-week semester with a two-week break into a 14-week semester with no certainty about when exams will fall. Students would not be able to plan anything in those two weeks until the exam timetable is released."
+      - "The proposal effectively stretches a 12-week semester with a two-week break into a 14-week block with no fixed point for exams. That uncertainty makes it impossible for students to plan work, travel, caring or study around the break."
+      - "If this goes ahead, I will not know until partway through semester which days of the break I will lose. That makes it impossible for me to plan work, travel or anything else around it."
+    extra:
+      - "Students plan their year around the published academic calendar. Changing what the break means after those plans are made undermines trust in the calendar itself."
+      - "Certainty matters most for students with the least flexibility: those who work, care for others, or live far from family."
+      - "The published 2027 calendar already sets two mid-semester exam weeks, starting 29 March and 19 April, either side of the break. Students have planned around those dates."
+    secondary:
+      - "Students would not know when their exams fall across a 14-week stretch, which makes planning anything around the break impossible."
+      - "It would replace a predictable break with two weeks of uncertainty about when exams will fall."
+      - "I would not know which days of the break I would lose until the timetable came out."
+  evidence:
+    label: Weak justification and no public data
+    primary:
+      - "I understand the justification is a shortage of venues for growing demand for centrally supported mid-semester exams, along with a proposal to lower the threshold for central support from 100 to 20 students. But no projections of that demand, or of venue capacity in Semester 1, 2027, have been made public. A change this large should not go ahead on evidence students cannot see."
+      - "The case for this change rests on venue shortages and a plan to lower the enrolment threshold for centrally supported exams from 100 to 20 students. There is little published data on what the extra demand looks like or why the break is the only answer. Students deserve to see the numbers before their break is taken."
+      - "I have not seen any evidence that moving exams into the break is necessary. I understand the reasoning is a shortage of venues and a plan to lower the threshold for central support from 100 to 20 students, but no figures on demand or capacity for 2027 have been published."
+    extra:
+      - "If demand is growing, the University should show by how much, and why the break is the only place to put it."
+      - "If the problem is venue capacity, the data on that capacity should be shared so that alternatives can be properly considered."
+    secondary:
+      - "The University has not published the demand and capacity data behind the proposal."
+      - "There is no public evidence on what the extra demand for centrally supported exams actually looks like."
+      - "I have not seen any published data showing this change is necessary."
+  study:
+    label: Catching up on study
+    primary:
+      - "The break is when students catch up. By the middle of semester most of us are behind on readings and facing the first big assessments, and the break is what lets us recover ground. Filling it with exams sends students into the second half of semester further behind."
+      - "Students use the break to catch up on readings and get ahead of the major assessments due in the second half of semester. Exams inside the break would take that time and push more work into weeks that are already crowded."
+      - "I use the break to catch up. By the middle of semester I am usually behind on readings and facing my first big assessments, and those two weeks are how I get back on top of things. Exams in the break would send me into the second half of semester further behind."
+    extra:
+      - "Exams in the break do not add study time. They take it away."
+      - "It makes little sense to examine students in the one fortnight set aside for them to consolidate what they have learned."
+    secondary:
+      - "Students who use the break to catch up on study would lose that time."
+      - "It would take away the time students use to catch up before the second half of semester."
+      - "I would lose the time I use to catch up on study."
+  placement:
+    label: Placements and internships
+    primary:
+      - "Many students use the break for placements, internships and volunteering that cannot fit around teaching weeks. These are often arranged months ahead with outside organisations, and an exam in the break would force students to pull out or miss an assessment."
+      - "Placements, internships and volunteering often run in the break because it is the only gap in the teaching calendar. Organisations plan them well ahead, and students cannot move them around an exam timetable released partway through semester."
+      - "I use the break for placement, internship or volunteering commitments that cannot fit around teaching weeks. These are arranged well ahead with outside organisations, and an exam in the break would force me to pull out or miss an assessment."
+    extra:
+      - "These opportunities matter for students' careers, and nobody should have to choose between them and their marks."
+      - "Losing them costs students experience and contacts that are hard to get any other way."
+    secondary:
+      - "Students with placements, internships or volunteering in the break would face clashes they cannot easily resolve."
+      - "Placements and internships arranged for the break would clash with exams."
+      - "My placement or internship commitments in the break would clash with exams."
+  care:
+    label: Caring responsibilities
+    primary:
+      - "Students with caring responsibilities plan care around the academic calendar, and the break gives them room to meet those responsibilities. Exams scheduled inside it, at times that cannot be predicted, would make arranging care very difficult."
+      - "For student carers and parents, the break is when caring responsibilities that do not fit around teaching weeks get done. Unpredictable exams in that window would put that planning at risk."
+      - "I have caring responsibilities, and I plan care around the academic calendar. The break gives me room to meet them. Exams inside it, at times I cannot predict, would make arranging care very difficult."
+    extra:
+      - "Arranging care takes notice, and an exam timetable released partway through semester does not give it."
+      - "Student carers already juggle more than most, and this change would add to that."
+    secondary:
+      - "Students with caring responsibilities would find it much harder to arrange care."
+      - "Student carers and parents would lose the time they rely on to meet caring responsibilities."
+      - "I would find it much harder to arrange care."
+
+fallback_primary: consult    # leads the letter when no lead option is ticked
+always: [consult]            # always included, as a supporting point if not leading
+sometimes:                   # included by chance, per visitor seed
+  - { argument: uncertain, chance: 0.55 }
+  - { argument: evidence,  chance: 0.55 }
+
+# ---------- Asks ----------
+# One ask is required. The others appear by chance. Each has list forms and short prose forms.
+min_asks: 2
+asks:
+  - required: true
+    list:
+      - "Pause any plan to hold mid-semester exams in the teaching break from Semester 1, 2027."
+      - "Put the change on hold for Semester 1, 2027."
+    prose: ["pause the plan for Semester 1, 2027", "put this change on hold"]
+  - list:
+      - "Consult students properly, through ANUSA and the student members of Academic Board, before any change to exam scheduling."
+      - "Talk to students, through ANUSA, before changing how exams are scheduled."
+    prose: ["consult students properly before changing anything", "talk to ANUSA and students before going further"]
+  - list:
+      - "Publish the demand and capacity data behind the proposal."
+      - "Release the numbers on exam demand and venue capacity for 2027."
+    prose: ["publish the data behind the proposal", "share the demand and capacity figures"]
+  - list:
+      - "Commit that the mid-semester break remains free of examinations."
+      - "Keep the teaching break exam-free."
+    prose: ["keep the break free of exams", "commit to an exam-free teaching break"]
+
+# ---------- Phrasing pools ----------
+pools:
+  subjects:
+    - "Please keep exams out of the mid-semester break"
+    - "Student concern: mid-semester exams in the 2027 teaching break"
+    - "Save our mid-semester break: please consult students first"
+    - "Opposing mid-semester exams in the teaching break from S1 2027"
+    - "Don't move mid-semester exams into the teaching break"
+    - "Mid-semester exams in the teaching break"
+    - "Please reconsider mid-sem exams in the break"
+    - "Concern about the 2027 mid-semester break"
+    - "Keep the teaching break free of exams"
+    - "Request to pause changes to mid-semester exams"
+    - "Exams in the April 2027 break"
+    - "Mid-sem exams and the teaching break"
+    - "Mid-sem break exams"
+    - "Feedback on moving mid-sem exams into the break"
+    - "Concerns about mid-semester exam scheduling"
+    - "Please don't schedule exams in the mid-sem break"
+    - "The mid-semester break should stay a break"
+    - "Proposed change to mid-semester exams"
+    - "Mid-semester exam changes for 2027"
+    - "Student feedback: exams in the teaching break"
+    - "Keep the mid-sem break exam-free"
+    - "Moving midsems into the break"
+    - "Concern from an ANU student about mid-sem exams"
+    - "Please consult students on mid-semester exams"
+    - "Teaching break exams from Semester 1, 2027"
+    - "Why the mid-semester break matters"
+    - "Exams during the teaching break?"
+    - "Mid-semester break changes"
+    - "Objection to exams in the mid-semester break"
+    - "A student's view on mid-sem exams in the break"
+    - "Please protect the mid-semester break"
+    - "Midsem exams in the break: a request"
+  # Opening line. {name} is the first name, {who} the writer description. "" means no opener.
+  openers:
+    - "My name is {name} and I am {who}."
+    - "I am {who}."
+    - "I am {name}, {who}."
+    - ""
+  topics:
+    - "I am writing to ask the University not to move centrally supported mid-semester examinations into the mid-semester teaching break from Semester 1, 2027."
+    - "I have learned that the University intends to schedule mid-semester examinations within the teaching break from Semester 1, 2027, and I am writing to oppose this change."
+    - "I want to register my opposition to the proposal to hold mid-semester exams during the mid-semester break, beginning in Semester 1, 2027."
+    - "I was very concerned to hear that the University is planning to hold mid-semester exams in the teaching break from next year."
+    - "I am writing about the plan to move centrally supported mid-semester exams into the mid-semester break from Semester 1, 2027."
+    - "I recently found out that mid-semester exams may be moved into the teaching break from 2027, and I do not think this should go ahead."
+  # Topic sentences for the ask-first shape: lead with the ask.
+  ask_first:
+    - "I am writing to ask that the plan to hold mid-semester exams in the teaching break be paused until students have been properly consulted."
+    - "Please do not put mid-semester exams in the teaching break, at least not without consulting students first."
+    - "I am asking the University to drop, or at least pause, the plan to hold mid-semester exams in the teaching break from Semester 1, 2027."
+  # Lead-in to supporting points. "" means none. Ending with ":" turns the points into a bullet list.
+  supporting_leads:
+    - "I also have wider concerns about the proposal."
+    - "This is not the only problem with the proposal."
+    - "There are other problems too."
+    - ""
+    - "Beyond this, I am concerned that:"
+    - "A few other things worry me:"
+  ask_leads: ["I ask the University to:", "Specifically, I am asking the University to:", "I urge the University to:", "What I would like to see:"]
+  ask_prose: ["I would ask the University to", "Please", "At the very least, I hope the University will", "I urge the University to"]
+  closings:
+    long:
+      - "Thank you for considering my concerns. I would welcome a response explaining how student views will be taken into account before this decision is made."
+      - "Thank you for your time. I would appreciate a reply setting out how students will be consulted before any decision is made."
+      - "Thank you for reading my letter. I hope to hear how the University will involve students before this change goes any further."
+    short:
+      - "Thank you for your time."
+      - "I hope you will reconsider."
+      - "Thanks for reading. I would appreciate a reply."
+  signoffs: ["Kind regards,", "Yours sincerely,", "Regards,", "Best,", "Best regards,", "Warm regards,", "Sincerely,", "Cheers,", "All the best,", "With regards,"]
+
+# ---------- Recipients ----------
+# Each entry is one role or person. "to" is who the letter is addressed to (a role mailbox where one
+# exists); "cc" is the person behind that role. Statuses: confirmed (published), brief (from
+# Malakai), guessed (firstname.lastname pattern), unrecorded (status not kept, re-verify).
+# exclude: <reason> keeps an entry on file but out of every letter (e.g. auto-replies).
+recipients:
+  options:
+    - id: key
+      label: Key decision-makers
+      groups: [key]
+      greetings: ["Dear members of the ANU leadership,", "Dear University leadership,", "Dear all,"]
+    - id: aqac
+      label: Key decision-makers and AQAC
+      groups: [key, aqac]
+      greetings: ["Dear members of the ANU leadership and the Academic Quality Assurance Committee,", "Dear University leaders and AQAC members,", "Dear all,"]
+  people:
+    - { name: Mathew Davies, title: Associate Professor, surname: Davies, role: "Interim Deputy Vice-Chancellor (Education); Chair, AQAC", groups: [key, aqac],
+        to: office.dvce@anu.edu.au, to_status: brief, cc: mathew.davies@anu.edu.au, cc_status: confirmed }
+    - { name: Merryn McKinnon, title: Professor, surname: McKinnon, role: "Pro Vice-Chancellor (Learning and Teaching); Deputy Chair, AQAC", groups: [key, aqac],
+        to: pvc.ed@anu.edu.au, to_status: brief, cc: merryn.mckinnon@anu.edu.au, cc_status: confirmed }
+    - { name: Scott Pearsall, title: Mr, surname: Pearsall, role: University Registrar, groups: [key, aqac],
+        to: registrar@anu.edu.au, to_status: brief, cc: scott.pearsall@anu.edu.au, cc_status: guessed }
+    - { name: Zhengwen (Wendy) Zhuang, greet_as: Wendy, surname: Zhuang, role: "Associate Director, Examinations", groups: [key],
+        to: enrolmentsfees.manager@anu.edu.au, to_status: brief, cc: zhengwen.zhuang@anu.edu.au, cc_status: brief }
+    - { name: Nicholas Biddle, title: Professor, surname: Biddle, role: "Chair, Academic Board", groups: [key],
+        to: chair.ab@anu.edu.au, to_status: brief, cc: nicholas.biddle@anu.edu.au, cc_status: confirmed }
+    - { name: Jenni Bettman, title: Associate Professor, surname: Bettman, role: Dean of Students, groups: [aqac], to: jenni.bettman@anu.edu.au, to_status: unrecorded }
+    - { name: Rishen Shekhar, title: Mr, surname: Shekhar, role: Pro Vice-Chancellor (International and Future Students), groups: [aqac], to: rishen.shekhar@anu.edu.au, to_status: unrecorded }
+    - { name: Juliey Beckman, title: Dr, surname: Beckman, role: "College Representative, Science and Medicine", groups: [aqac], to: juliey.beckman@anu.edu.au, to_status: unrecorded }
+    - { name: Tom Cliff, title: Associate Professor, surname: Cliff, role: "College Representative, Asia and the Pacific", groups: [aqac], to: tom.cliff@anu.edu.au, to_status: unrecorded }
+    - { name: Michael Di Francesco, title: Associate Professor, surname: Di Francesco, role: "College Representative, Law, Governance and Policy", groups: [aqac], to: michael.difrancesco@anu.edu.au, to_status: unrecorded }
+    - { name: Penny Kyburz, title: Professor, surname: Kyburz, role: "College Representative, Systems and Society", groups: [aqac], to: penny.kyburz@anu.edu.au, to_status: unrecorded }
+    - { name: Dana Hanna, title: Dr, surname: Hanna, role: "College Representative, Business and Economics", groups: [aqac], to: dana.hanna@anu.edu.au, to_status: unrecorded }
+    - { name: Liza Flanagan, title: Ms, surname: Flanagan, role: College General Manager, groups: [aqac], to: liza.flanagan@anu.edu.au, to_status: unrecorded }
+    - { name: Jill Sheppard, title: Associate Professor, surname: Sheppard, role: Academic Board member, groups: [aqac], to: jill.sheppard@anu.edu.au, to_status: unrecorded }
+    - { name: Samitha (Sami) Ramanayake, title: Mr, surname: Ramanayake, role: Professional Staff Member, groups: [aqac], to: samitha.ramanayake@anu.edu.au, to_status: unrecorded }
+    - { name: Tom Foley, title: Mr, surname: Foley, role: Interim University Librarian, groups: [aqac], to: tom.foley@anu.edu.au, to_status: unrecorded }
+    - { name: Anne Martin, title: Professor, surname: Martin, role: "Director, Tjabal Indigenous Higher Education Centre", groups: [aqac], to: anne.martin@anu.edu.au, to_status: unrecorded }
+    - { name: Richelle Hilton, title: Ms, surname: Hilton, role: "Chief Planning, Data and Analytics Officer", groups: [aqac], to: richelle.hilton@anu.edu.au, to_status: unrecorded }
+    - { name: Cait Rawson, title: Ms, surname: Rawson, role: "Associate Director, Compliance", groups: [aqac], to: cait.rawson@anu.edu.au, to_status: unrecorded }
+    - { name: Lisa Kennedy, title: Ms, surname: Kennedy, role: "Interim Director, Experience, Wellbeing and Inclusion", groups: [aqac], to: director.university.experience@anu.edu.au, to_status: brief }
+    - { name: Chith Weliamuna, surname: Weliamuna, role: "Student Representative (ANUSA Undergraduate Coursework Officer)", groups: [aqac], to: sa.undergraduate@anu.edu.au, to_status: brief }
+    - { name: Kamal Hassan, surname: Hassan, role: "Student Representative (ANUSA Postgraduate Coursework Officer)", groups: [aqac], to: sa.postgraduate@anu.edu.au, to_status: brief }
+    - { name: Jarrett Blaustein, title: Associate Professor, surname: Blaustein, role: Academic member appointed by the Chair, groups: [aqac], to: jarrett.blaustein@anu.edu.au, to_status: unrecorded }
+    - { name: Sverre Molland, role: AQAC member, groups: [aqac], to: sverre.molland@anu.edu.au, to_status: guessed, exclude: auto-replies }
+    - { name: Alex Shaw, role: AQAC member, groups: [aqac], to: alex.shaw@anu.edu.au, to_status: guessed, exclude: auto-replies }

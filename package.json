@@ -1,0 +1,21 @@
+{
+  "name": "campaign-tool",
+  "private": true,
+  "description": "Builds letter-writing campaign pages from a content file.",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node tools/build.js",
+    "check": "node tools/check.js",
+    "samples": "node tools/samples.js",
+    "screens": "node tools/screens.js",
+    "bundle": "node tools/bundle.js",
+    "dev": "node tools/bundle.js && wrangler dev",
+    "deploy": "node tools/bundle.js && wrangler deploy"
+  },
+  "devDependencies": {
+    "js-yaml": "^5.5.0",
+    "jsdom": "^29.1.1",
+    "playwright-core": "^1.65.1",
+    "wrangler": "^4.165.0"
+  }
+}
