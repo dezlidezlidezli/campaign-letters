@@ -77,7 +77,13 @@ export async function zip(files) {   // files: [{ name, data: Uint8Array|string|
 /* ---------- GitHub ---------- */
 const API = "https://api.github.com";
 async function gh(token, path, opts = {}) {
-  const r = await fetch(API + path, { ...opts, headers: { accept: "application/vnd.github+json", authorization: "Bearer " + token, "x-github-api-version": "2022-11-28", ...(opts.body ? { "content-type": "application/json" } : {}) } });
+  let r;
+  try { r = await fetch(API + path, { ...opts, headers: { accept: "application/vnd.github+json", authorization: "Bearer " + token, "x-github-api-version": "2022-11-28", ...(opts.body ? { "content-type": "application/json" } : {}) } }); }
+  catch (_) { throw Object.assign(new Error("Couldn't reach GitHub. Check your internet connection and try again."), { offline: true }); }
+  if (r.status === 403 || r.status === 429) {
+    const left = r.headers.get("x-ratelimit-remaining");
+    if (left === "0" || r.status === 429) throw new Error("GitHub is limiting requests for a while. Wait a few minutes and try again.");
+  }
   const data = r.status === 204 ? null : await r.json().catch(() => null);
   return { status: r.status, ok: r.ok, data };
 }
@@ -89,12 +95,12 @@ const b64 = async (data) => {
 
 export async function whoAmI(token) {
   const r = await gh(token, "/user");
-  if (!r.ok) throw new Error("GitHub sign-in has expired. Sign in again.");
+  if (!r.ok) throw Object.assign(new Error("GitHub sign-in has expired. Sign in again."), { expired: r.status === 401 });
   return r.data.login;
 }
 
 // Publish index.html + og-image.png to <login>.github.io. progress(text) reports each step.
-export async function publishToGitHub(token, { html, image, title }, progress = () => {}) {
+export async function publishToGitHub(token, { html, image, title }, progress = () => {}, confirmReplace = () => true) {
   const login = await whoAmI(token);
   const repo = `${login.toLowerCase()}.github.io`;
   const url = `https://${repo}/`;
@@ -107,11 +113,27 @@ export async function publishToGitHub(token, { html, image, title }, progress = 
     await new Promise(res => setTimeout(res, 1500));
   } else if (!r.ok) throw new Error("Couldn't reach the site on GitHub: " + ((r.data && r.data.message) || r.status));
   const branch = (r.data && r.data.default_branch) || "main";
+  // Anything already there that this builder didn't put there needs a yes first
+  const root = await gh(token, `/repos/${login}/${repo}/contents/?ref=${branch}`);
+  const OURS = new Set(["index.html", "og-image.png", ".nojekyll", "README.md"]);
+  const theirs = Array.isArray(root.data) ? root.data.map(f => f.name).filter(n => !OURS.has(n)) : [];
+  const hasPage = Array.isArray(root.data) && root.data.some(f => f.name === "index.html");
+  if ((hasPage || theirs.length) && !confirmReplace({ hasPage, theirs })) throw new Error("Not published: the existing site was left as it is.");
+  const pagesNow = await gh(token, `/repos/${login}/${repo}/pages`);
+  const src = pagesNow.ok && pagesNow.data && pagesNow.data.source;
+  if (src && (src.branch !== branch || (src.path || "/") !== "/")) throw new Error(`This account's site is published from "${src.branch}${src.path || ""}", not from its main branch. Change it in the repository's Settings → Pages to "${branch}" and "/ (root)", then publish again.`);
   const files = [["index.html", html], ["og-image.png", image], [".nojekyll", ""]];
   for (const [path, data] of files) {
     progress(`Uploading ${path}`);
     const cur = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${branch}`);
-    const put = await gh(token, `/repos/${login}/${repo}/contents/${path}`, { method: "PUT", body: JSON.stringify({ message: `Update ${path}`, content: await b64(data), branch, ...(cur.ok && cur.data && cur.data.sha ? { sha: cur.data.sha } : {}) }) });
+    const body = { message: `Update ${path}`, content: await b64(data), branch, ...(cur.ok && cur.data && cur.data.sha ? { sha: cur.data.sha } : {}) };
+    let put = await gh(token, `/repos/${login}/${repo}/contents/${path}`, { method: "PUT", body: JSON.stringify(body) });
+    // A brand-new repository can take a moment to be ready; a clash means someone else changed it: re-read and retry
+    for (let k = 0; k < 3 && (put.status === 409 || put.status === 404 || put.status === 422); k++) {
+      await new Promise(res => setTimeout(res, 1500 * (k + 1)));
+      const again = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${branch}`);
+      put = await gh(token, `/repos/${login}/${repo}/contents/${path}`, { method: "PUT", body: JSON.stringify({ ...body, ...(again.ok && again.data && again.data.sha ? { sha: again.data.sha } : {}) }) });
+    }
     if (!put.ok) throw new Error(`Couldn't upload ${path}: ${(put.data && put.data.message) || put.status}`);
   }
   progress("Turning on GitHub Pages");
@@ -120,17 +142,19 @@ export async function publishToGitHub(token, { html, image, title }, progress = 
     const on = await gh(token, `/repos/${login}/${repo}/pages`, { method: "POST", body: JSON.stringify({ source: { branch, path: "/" } }) });
     if (!on.ok && on.status !== 409) throw new Error("Couldn't turn on GitHub Pages: " + ((on.data && on.data.message) || on.status));
   }
-  return { login, repo, url };
+  return { login, repo, url, at: Date.now() };
 }
 
 // After publishing, GitHub takes a minute or so to build. Resolves true once the page answers.
-export async function waitUntilLive(token, login, repo, onTick = () => {}) {
+// "since": the upload time, so an earlier build that's already finished doesn't count.
+export async function waitUntilLive(token, login, repo, onTick = () => {}, since = 0) {
   for (let i = 0; i < 60; i++) {
     const r = await gh(token, `/repos/${login}/${repo}/pages/builds/latest`);
     const st = r.data && r.data.status;
+    const fresh = !since || (r.data && Date.parse(r.data.created_at || r.data.updated_at || 0) >= since - 5000);
     onTick(st || "waiting");
-    if (st === "built") return true;
-    if (st === "errored") return false;
+    if (st === "built" && fresh) return true;
+    if (st === "errored" && fresh) return false;
     await new Promise(res => setTimeout(res, 5000));
   }
   return false;

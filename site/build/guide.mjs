@@ -9,7 +9,8 @@ export const GUIDES = {
       { img: "guide/gh-3-password.png", title: "Password", text: `Save it where the rest of your group can find it, so the account outlives any one organiser.` },
       { img: "guide/gh-4-username.png", title: "Username: the campaign's name", text: `Type <code>{Account}</code>. It becomes the address <code>{account}.github.io</code>. A green tick means it's free.` },
       { img: "guide/gh-5-create.png", title: "Create account", text: `Leave the country as it is and the updates box unticked. Press <b>Create account</b>.` },
-      { title: "Puzzle, code, done", text: `GitHub shows a short puzzle, then emails you a code. Type it in. If asked about plans, choose <b>Free</b> and skip the rest. Then come back here and press <b>I've made it: check</b>.` },
+      { img: "guide/gh-6-code.png", title: "Enter the code", text: `GitHub may first show a short puzzle. Then it emails you an 8-digit code: open the email (check spam), type the code in and press <b>Continue</b>.` },
+      { title: "Come back here", text: `If GitHub asks about plans, choose <b>Free</b> and skip the rest. Then come back to this tab and press <b>I've made it: check</b>.` },
     ],
   },
   upload: {

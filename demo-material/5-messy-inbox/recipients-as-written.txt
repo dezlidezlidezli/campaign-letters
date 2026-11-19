@@ -1,0 +1,5 @@
+ok so for the letters I think we want:
+the University Librarian (Dr Helen Achebe) - librarian@kestrel-uni.example but cc her own one h.achebe@kestrel-uni.example
+the DVC Students, Prof Mark Lindgren <dvc.students@kestrel-uni.example>
+and maybe the Library Advisory Committee chair Assoc Prof Sarah Kowalczyk sarah.kowalczyk@kestrel-uni.example
+committee members: Dr Raj Patel (raj.patel@kestrel-uni.example), Ms Emily Dunn emily.dunn@kestrel-uni.example, the two student reps go through src.president@kestrel-uni.example

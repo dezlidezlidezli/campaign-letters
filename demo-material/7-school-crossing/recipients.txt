@@ -1,0 +1,3 @@
+Principal: Ms Rebecca Lindqvist, principal@hillcrest-ps.example
+School Board chair: Mr Tom Akers, board.chair@hillcrest-ps.example (cc his own address t.akers@hillcrest-ps.example)
+Also the board secretary at board@hillcrest-ps.example

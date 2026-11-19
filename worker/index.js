@@ -38,11 +38,12 @@ async function authCallback(req, env, origin, url) {
   const code = url.searchParams.get("code"), state = url.searchParams.get("state");
   if (url.searchParams.get("error")) return back(origin, "auth_error=" + encodeURIComponent("GitHub sign-in was cancelled."));
   if (!code || !state || state !== cookie(req, "gh_state")) return back(origin, "auth_error=" + encodeURIComponent("Sign-in expired. Please try again."));
-  const r = await fetch("https://github.com/login/oauth/access_token", {
+  let r;
+  try { r = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json", "user-agent": "campaign-letters-builder" },
     body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: `${origin}/api/auth/callback` }),
-  });
+  }); } catch (_) { return back(origin, "auth_error=" + encodeURIComponent("Couldn't reach GitHub. Please try again.")); }
   const data = await r.json().catch(() => ({}));
   if (!data.access_token) return back(origin, "auth_error=" + encodeURIComponent("GitHub didn't accept the sign-in. Please try again."));
   return back(origin, "gh_token=" + encodeURIComponent(data.access_token));

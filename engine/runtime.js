@@ -27,7 +27,7 @@
     return OPTIONS.find(o => el && o.id === el.value) || OPTIONS[0];
   };
   const checked = (sel) => [...document.querySelectorAll(sel + " input:checked")].map(i => i.value);
-  const val = (id) => ($(id) ? $(id).value.trim() : "");
+  const val = (id) => { const el = $(id); return el && typeof el.value === "string" ? el.value.trim() : ""; };
 
   /* ===== Short address lists: first two, then "and N more" (tap to show all) ===== */
   const expanded = { oTo: false, oCc: false };
@@ -43,6 +43,17 @@
     el.append(more);
   }
 
+  // Values of the campaign-designed fields, keyed by field id
+  function inputValues() {
+    const out = {};
+    (C.inputs || []).forEach(inp => {
+      if (inp.kind === "checks") out[inp.id] = checked("#in-" + inp.id);
+      else if (inp.kind === "choice") { const r = document.querySelector(`input[name="in-${inp.id}"]:checked`); out[inp.id] = r ? r.value : val("in-" + inp.id); }
+      else out[inp.id] = val("in-" + inp.id);
+    });
+    return out;
+  }
+
   /* ===== Compose ===== */
   let current = { to: "", cc: "", bcc: "", subject: "", body: "" };
 
@@ -50,6 +61,7 @@
     const L = composeLetter(C, seed, {
       name: val("name"), uid: val("uid"), stage: val("stage"), college: val("college"), own: val("own"),
       idents: checked("#ident"), uses: checked("#uses"), plans: !!($("plans") && $("plans").checked), option: option().id,
+      inputs: inputValues(),
     });
     current = { to: L.toList.join(", "), cc: L.ccList.join(", "), bcc: L.bcc, subject: L.subject, body: L.body };
 
@@ -94,8 +106,10 @@
     const fail = () => { if (fallbackCopy(text)) done(); else toast("Couldn't copy. Select the text and copy it manually."); };
     try { navigator.clipboard.writeText(text).then(done, fail); } catch (_) { fail(); }
   });
+  let stopWatching = null;   // repeated taps replace the previous watch rather than piling up
   ["outlookApp", "mailto"].forEach(id => $(id).addEventListener("click", (ev) => {
     if ($(id).getAttribute("aria-disabled") === "true") { ev.preventDefault(); return; }
+    if (stopWatching) stopWatching();
     // App and email links can be blocked by some in-app browsers. If the page is still
     // in front a moment later, nothing opened, so point people to a fallback.
     let left = false;
@@ -113,11 +127,12 @@
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", away, { once: true });
     window.addEventListener("focus", back);
+    stopWatching = () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("blur", away); window.removeEventListener("focus", back); };
     setTimeout(() => {
       if (left || document.visibilityState === "hidden") return;
       const st = $("status");
-      st.textContent = "Nothing opened? Copy the letter and paste it into an email instead.";
-      st.className = "status bad";
+      st.textContent = "If your email app didn't open, copy the letter and paste it into an email instead.";
+      st.className = "status";
     }, 1500);
   }));
 
@@ -168,8 +183,15 @@
   OPTIONS.forEach(o => { $("n-" + o.id).textContent = o.to.length; });
 
   $("f").addEventListener("submit", (e) => e.preventDefault());
+  // Options meant for one kind of writer appear once they say they're that kind (and untick if they change it)
+  const showForKind = () => {
+    const kind = val("stage");
+    document.querySelectorAll("[data-for]").forEach(el => { const on = el.dataset.for === kind; el.hidden = !on; if (!on) { const b = el.querySelector("input"); if (b) b.checked = false; } });
+  };
+  showForKind();
   const onEdit = (e) => {
     if (e.target.name === "mode" && e.type === "input") return;
+    if (e.target.id === "stage") showForKind();
     compose();
   };
   $("f").addEventListener("input", onEdit);

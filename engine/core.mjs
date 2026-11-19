@@ -30,7 +30,7 @@ export function validate(raw, ledger, opts = {}) {
     "lead.options": ["id", "label", "argument", "text"],
     "recipients.people": ["name", "title", "surname", "greet_as", "role", "groups", "to", "to_status", "cc", "cc_status", "exclude", "source", "note"],
     "recipients.options": ["id", "label", "groups", "greetings"],
-    "personal.year.options": ["value", "label"],
+    "personal.year.options": ["value", "label", "about"],
   };
   for (const [where, keys] of Object.entries(KNOWN)) {
     const arr = where.split(".").reduce((o, k) => (o ? o[k] : undefined), raw) || [];
@@ -46,8 +46,17 @@ export function validate(raw, ledger, opts = {}) {
   if (opts.hosted && raw.visual && raw.visual.type !== "strip") err("Hosted campaigns can only use the strip visual");
   need(PLAIN_EMAIL.test(raw.campaign_inbox), "campaign_inbox is not a plain email address");
   for (const k of ["band", "band_ink", "accent", "accent_dark"]) need(/^#[0-9a-fA-F]{6}$/.test(raw.colors[k] || ""), `colors.${k} must be a #rrggbb colour`);
+  // Text on the band must be readable: white (or the ink colour) on a solid band, the colour itself on the paper band
+  const lum = (h) => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  if (/^#[0-9a-f]{6}$/i.test((raw.colors || {}).band || "") && /^#[0-9a-f]{6}$/i.test((raw.colors || {}).band_ink || "")) {
+    const paper = (raw.theme || {}).band === "paper";
+    const r = paper ? ratio(raw.colors.band, "#f6f2ea") : ratio(raw.colors.band, raw.colors.band_ink);
+    if (r < 4.5) err(`colors.band: the page colour is too light to read ${paper ? "on the paper band" : "white text on"} (contrast ${r.toFixed(1)}:1, needs 4.5:1). Pick a darker colour on Design and publish.`);
+  }
   if (/[.!?]\s+\S/.test(raw.intro.trim().replace(/[.!?]$/, ""))) warn("intro looks like more than one sentence");
 
+  if (raw.variety && !["standard", "more"].includes(raw.variety)) err('variety must be "standard" or "more"');
   if (raw.theme) {
     const t = raw.theme;
     if (t.font && !FONTS[t.font]) err(`theme.font must be one of ${Object.keys(FONTS).join(", ")}`);
@@ -82,7 +91,7 @@ export function validate(raw, ledger, opts = {}) {
   need(leadIds.length >= 2, "lead.options needs at least 2 options");
   need(new Set(leadIds).size === leadIds.length, "lead.options ids must be unique");
   list(L.options).forEach(o => need(o.id && o.label && o.text && /^[a-z0-9-]+$/.test(o.id), `lead option ${JSON.stringify(o.id)} needs a lowercase id, label and text`));
-  need(list(L.leads).length >= 2, "lead.leads needs at least 2 entries");
+  if (raw.variety !== "more") need(list(L.leads).length >= 2, "lead.leads needs at least 2 entries");   // builder letters don't use lead-ins
   need(list(L.tails).length >= 1, "lead.tails needs at least 1 entry (use \"\" for none)");
   need(Number.isInteger(L.max_supporting) && L.max_supporting >= 0, "lead.max_supporting must be a whole number");
   if (L.plans) need(L.plans.label && list(L.plans.lines).length, "lead.plans needs a label and lines");
@@ -90,6 +99,24 @@ export function validate(raw, ledger, opts = {}) {
   // Personal section
   const per = raw.personal || {};
   list(per.identities && per.identities.options).forEach(o => need(o.id && o.label && list(o.lines).length, `identity ${JSON.stringify(o.id)} needs id, label and lines`));
+
+  // Campaign-designed fields
+  const KINDS = { checks: ["paragraph"], choice: ["paragraph"], text: ["sentence", "signature"] };
+  const inIds = new Set();
+  list(raw.inputs).forEach((inp, i) => {
+    const at = `inputs[${i}] ${JSON.stringify(inp.label || inp.id || "")}`;
+    if (!need(inp.id && /^[a-z0-9-]+$/.test(inp.id) && !inIds.has(inp.id), `${at}: needs a unique lowercase id`)) return;
+    inIds.add(inp.id);
+    need(inp.label, `${at}: needs a label`);
+    if (!need(KINDS[inp.kind], `${at}: kind must be checks, choice or text`)) return;
+    need(KINDS[inp.kind].includes(inp.effect), `${at}: a ${inp.kind} field can't have the effect "${inp.effect}"`);
+    need(!inp.place || ["main", "more"].includes(inp.place), `${at}: place must be main or more`);
+    if (inp.effect === "paragraph") {
+      need(list(inp.options).length >= 1, `${at}: needs options`);
+      list(inp.options).forEach(o => need(o.id && /^[a-z0-9-]+$/.test(o.id) && o.label && list(o.lines).length, `${at}: option ${JSON.stringify(o.label || o.id)} needs an id, label and paragraph versions`));
+    }
+    if (inp.effect === "sentence") need(list(inp.templates).length && list(inp.templates).every(t => t.includes("{value}")), `${at}: needs sentence versions containing {value}`);
+  });
 
   // Asks
   const asks = list(raw.asks);
@@ -102,26 +129,42 @@ export function validate(raw, ledger, opts = {}) {
   for (const k of ["subjects", "openers", "topics", "ask_first", "supporting_leads", "ask_leads", "ask_prose", "signoffs"])
     need(list(P[k]).length, `pools.${k} is empty`);
   need(P.closings && list(P.closings.long).length && list(P.closings.short).length, "pools.closings needs long and short lists");
-  if (list(P.subjects).length < 30) err(`pools.subjects has ${list(P.subjects).length}; at least 30 are required`);
+  if (list(P.subjects).length < 20) err(`pools.subjects has ${list(P.subjects).length}; at least 20 are needed so subject lines vary`);
   if (new Set(list(P.subjects)).size !== list(P.subjects).length) err("pools.subjects has duplicates");
   list(P.signoffs).forEach(s => { if (/thank/i.test(s)) err(`Sign-off "${s}" thanks the reader; these were removed for midsems`); if (!/,$/.test(s)) err(`Sign-off "${s}" should end with a comma`); });
   list(P.ask_leads).forEach(s => need(/:$/.test(s), `ask lead "${s}" should end with ":"`));
   list(P.openers).forEach(s => (s.match(/\{(\w+)\}/g) || []).forEach(m => need(["{name}", "{who}"].includes(m), `opener uses unknown slot ${m}`)));
-  if (raw.subject_keyword) {
-    const kw = String(raw.subject_keyword).toLowerCase();
-    list(P.subjects).forEach(s => { if (!s.toLowerCase().includes(kw)) err(`Subject missing keyword "${raw.subject_keyword}": ${s}`); });
-  } else warn("No subject_keyword set, so one inbox rule can't file every letter");
+  // Recipients shouldn't be able to filter every letter with one rule, so subjects must not share a word
+  if (raw.subject_keyword) warn("subject_keyword is set: a word in every subject lets recipients filter out every letter with one rule");
+  const common = commonSubjectWord(list(P.subjects));
+  if (common) warn(`"${common.word}" is in ${common.share}% of subject lines, which makes the letters easy to filter. Vary the subjects more.`);
 
   // Leftover placeholders and do-not-mention terms, across every string in the file
-  const all = strings(raw).filter(([p]) => !p.startsWith("do_not_mention"));
+  if (raw.variety === "more") {
+    // Every piece of wording is at least a short sentence
+    for (const a of raw.arguments ? Object.entries(raw.arguments) : []) for (const k of ["primary", "secondary", "extra"]) list(a[1][k]).forEach(t => { if (String(t).trim().split(/\s+/).length < 3) err(`arguments.${a[0]}.${k}: "${t}" is too short to be a sentence`); });
+    // Any supporter may get any subject line, so one that names a kind of writer is wrong for the others
+    const kindRe = writerSubjectRe(raw);
+if (kindRe) for (const sub of [...new Set(list((raw.pools || {}).subjects))]) if (kindRe.test(sub)) err(`pools.subjects: "${sub}" describes the writer, but any supporter may get any subject line. Reword it so it fits everyone.`);
+    // List asks follow "I ask the Council to:", so each starts with what to do, not "I" or "Please"
+    (raw.asks || []).forEach((a, i) => (a.list || []).forEach(t => { if (/^(I|I'm|Please|We)\b/.test(String(t))) err(`asks[${i}].list: "${t}" should start with what to do (like "Keep…"), because it follows "I ask … to:"`); }));
+  }
+  // The custom element is code, not letter text: its spacing and braces are fine
+  const all = strings(raw).filter(([p]) => !p.startsWith("do_not_mention") && !/^visual\.(html|css)$/.test(p));
+  // A custom element is code: whatever made it, it must not be able to run script or load anything
+  if (raw.visual && raw.visual.type === "html") {
+    const h = String(raw.visual.html || ""), c = String(raw.visual.css || "");
+    if (/<\s*(script|style|iframe|object|embed|link|meta|img|a|form|input|button|base|foreignobject|use|image)\b|[\s/"']on\w+\s*=|javascript:|[\s/"']id\s*=|url\s*\(|https?:/i.test(h)) err("visual.html has something that isn't allowed (scripts, links, images, ids or event handlers). Paste the element's reply again.");
+    if (/<|url\s*\(|@import|image-set|https?:|\/\/|\\|expression\s*\(/i.test(c)) err("visual.css has something that isn't allowed (outside files or markup). Paste the element's reply again.");
+  }
   for (const [p, s] of all) {
     if (/\[(?:Your|TODO|TBC)|TODO|\bXXX\b|\{\{/.test(s)) err(`${p}: leftover placeholder in "${s}"`);
-    if (!p.startsWith("pools.openers") && /\{\w+\}/.test(s)) err(`${p}: unexpected {slot} in "${s}"`);
+    if (!p.startsWith("pools.openers") && !/^inputs\[\d+\]\.templates/.test(p) && /\{\w+\}/.test(s)) err(`${p}: unexpected {slot} in "${s}"`);
     if (/  /.test(s)) err(`${p}: double space in "${s}"`);
   }
   for (const term of list(raw.do_not_mention)) {
     const re = new RegExp(`\\b${String(term).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
-    for (const [p, s] of all) if (re.test(s)) err(`${p} mentions "${term}", which is on the do-not-mention list`);
+    for (const [p, s] of strings(raw).filter(([p]) => !p.startsWith("do_not_mention"))) if (re.test(s.replace(/<[^>]*>/g, " "))) err(`${p} mentions "${term}", which is on the do-not-mention list`);
   }
 
   // Recipients
@@ -150,7 +193,7 @@ export function validate(raw, ledger, opts = {}) {
     if (["guessed", "unrecorded"].includes(p.to_status)) shaky.push(`${p.to} (${p.to_status})`);
     if (p.cc && ["guessed", "unrecorded"].includes(p.cc_status)) shaky.push(`${p.cc} (${p.cc_status})`);
   });
-  if (shaky.length) warn(`${shaky.length} recipient address(es) not confirmed; tell Malakai before launch:\n      ${shaky.join("\n      ")}`);
+  if (shaky.length) warn(`${shaky.length} recipient address(es) not confirmed yet; check them before launch:\n      ${shaky.join("\n      ")}`);
   people.filter(p => p.exclude).forEach(p => notes.push(`Excluded: ${p.name || p.to} (${p.exclude})`));
 
   // Fact ledger
@@ -180,7 +223,8 @@ export function compileRecipients(raw) {
       id: o.id, label: o.label, greetings: o.greetings || [],
       to: uniq(entries.map(p => p.to)),
       cc: uniq(entries.filter(p => p.cc).map(p => p.cc)),
-      greetNames: entries.map(greetName),
+      // Builder campaigns: someone without a name means a group greeting, not "Dear … and Board"
+      greetNames: entries.map(p => raw.variety === "more" && !p.greet_as && !p.name ? "" : greetName(p)),
     };
   });
 }
@@ -192,16 +236,21 @@ export function runtimeData(raw) {
     title: raw.title,
     share_text: raw.share_text,
     storage_prefix: raw.storage_prefix || raw.slug,
+    variety: raw.variety === "more" ? "more" : "standard",
+    third_party: ((raw.personal || {}).year ? raw.personal.year.options : []).filter(o => o.about === "other").map(o => o.value),
+    stage_labels: Object.fromEntries(((raw.personal || {}).year ? raw.personal.year.options : []).map(o => [o.value, o.label])),
     campaign_inbox: raw.campaign_inbox,
     writer: raw.writer,
     lead: {
       max_supporting: raw.lead.max_supporting,
-      options: raw.lead.options.map(({ id, label, text, argument }) => ({ id, label, text, argument })),
+      options: raw.lead.options.map(({ id, label, text, argument }) => ({ id, label, text, argument, ...(optionFor(raw, label) ? { for: optionFor(raw, label) } : {}) })),
       plans: raw.lead.plans ? { lines: raw.lead.plans.lines } : null,
       leads: raw.lead.leads,
       tails: raw.lead.tails.map(t => t || ""),
     },
     identities: ((per.identities && per.identities.options) || []).map(({ id, lines }) => ({ id, lines })),
+    inputs: (raw.inputs || []).map(i => ({ id: i.id, kind: i.kind, effect: i.effect, templates: i.templates || [],
+      options: (i.options || []).map(o => ({ id: o.id, lines: o.lines || [], ...(optionFor(raw, o.label) ? { for: optionFor(raw, o.label) } : {}) })) })),
     arguments: Object.entries(raw.arguments).map(([id, a]) => ({ id, primary: a.primary, extra: a.extra || [], secondary: a.secondary })),
     fallback_primary: raw.fallback_primary,
     always: raw.always || [],
@@ -225,6 +274,32 @@ export function themeOf(raw) {
   const font = FONTS[t.font] || FONTS.poster;
   return { key: FONTS[t.font] ? t.font : "poster", font, upper: t.uppercase == null ? font.upper : !!t.uppercase,
     radius: t.corners === "round" ? "12px" : "3px", band: t.band === "paper" ? "paper" : "solid" };
+}
+
+// The most common meaningful word across subject lines, if it's in more than 60% of them
+const SUBJECT_STOP = new Set("a an the to of in on at for and or but with about from please my our your is are be not no this that it its i we".split(" "));
+export function commonSubjectWord(subjects) {
+  if (subjects.length < 5) return null;
+  const count = {};
+  subjects.forEach(x => new Set((x.toLowerCase().match(/[a-z0-9][a-z0-9'-]*/g) || []).filter(w => !SUBJECT_STOP.has(w))).forEach(w => { count[w] = (count[w] || 0) + 1; }));
+  const [word, n] = Object.entries(count).sort((a, b) => b[1] - a[1])[0] || [];
+  return word && n / subjects.length > 0.6 ? { word, share: Math.round(100 * n / subjects.length) } : null;
+}
+
+// Subject lines that present the sender ("a local resident", "a nurse's view", "a young person asks"): wrong for other kinds of writer
+export function writerSubjectRe(raw) {
+  const kinds = [...new Set([...(((raw.personal || {}).year || {}).options || []).map(o => String(o.label || "").toLowerCase()), String((raw.writer || {}).noun || "").toLowerCase()].filter(k => k && k.length > 3))];
+  const K = kinds.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  // "a local resident", "from a parent", "a nurse's view", "a young person asks": phrases that present the sender
+  return kinds.length > 1 ? new RegExp(`\\b(a|an|one|from|as)\\s+([a-z]+\\s+)?(${K})\\b|\\b(${K})('s|’s|\\s+(writes|asks|speaks|says|here))\\b`, "i") : null;
+  }
+
+// An option labelled for one kind of writer ("Nurse: I have worked nights") belongs to that "Who are you?" answer only
+export function optionFor(raw, label) {
+  const m = String(label || "").match(/^([^:]{2,40}):\s/); if (!m) return "";
+  const norm = (t) => String(t).toLowerCase().trim().replace(/s$/, "");
+  const kind = (((raw.personal || {}).year || {}).options || []).find(o => norm(o.label) === norm(m[1]));
+  return kind ? kind.value : "";
 }
 
 export const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -270,28 +345,57 @@ ${f.options.map(o => typeof o === "object" ? `                <option value="${e
           </div>`);
   parts.push(`          <div class="field">
             <label for="own">In your own words</label>
-            <textarea id="own" placeholder="${esc(per.own_words_placeholder || "How would this affect you?")}"></textarea>
+            <textarea id="own" maxlength="600" placeholder="${esc(per.own_words_placeholder || "How would this affect you?")}"></textarea>
           </div>`);
   if (per.student_number) parts.push(`          <div class="field">
             <label for="uid">${esc(per.student_number.label)}</label>
-            <input type="text" id="uid" autocomplete="off" placeholder="${esc(per.student_number.placeholder || "")}">
+            <input type="text" id="uid" maxlength="20" autocomplete="off" placeholder="${esc(per.student_number.placeholder || "")}">
           </div>`);
 
   const T = themeOf(raw);
+  // Optional page wording, footer and logo (the builder's "Wording and footer"); blank keeps the default
+  const pg = raw.page || {};
+  const httpsUrl = (u) => /^https:\/\/[^\s"<>]+$/.test(String(u || "")) ? String(u) : "";
+  const contact = String(pg.contact || "").trim();
+  const contactHtml = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ? `<a href="mailto:${esc(contact)}">${esc(contact)}</a>` : httpsUrl(contact) ? `<a href="${esc(contact)}" rel="noopener">${esc(contact.replace(/^https:\/\//, ""))}</a>` : esc(contact);
+  const footer = [pg.authorised ? `<p>${esc(pg.authorised)}</p>` : "", contact ? `<p>Contact: ${contactHtml}</p>` : ""].filter(Boolean).join("");
+  // Campaign-designed fields: "main" ones get their own section of the form, "more" ones go under "Make it more personal"
+  const inputHtml = (inp, main) => {
+    const id = `in-${esc(inp.id)}`;
+    let control = "";
+    if (inp.kind === "checks") control = `<div class="chips" id="${id}" role="group" aria-label="${esc(inp.label)}">${(inp.options || []).map(o => `<label class="chip"${optionFor(raw, o.label) ? ` data-for="${esc(optionFor(raw, o.label))}" hidden` : ""}><input type="checkbox" id="${id}-${esc(o.id)}" value="${esc(o.id)}"><span>${esc(o.label)}</span></label>`).join("")}</div>`;
+    else if (inp.kind === "choice" && main) control = `<div class="chips" id="${id}" role="radiogroup" aria-label="${esc(inp.label)}">${(inp.options || []).map(o => `<label class="chip"><input type="radio" name="${id}" id="${id}-${esc(o.id)}" value="${esc(o.id)}"><span>${esc(o.label)}</span></label>`).join("")}</div>`;
+    else if (inp.kind === "choice") control = `<select id="${id}"><option value="">Prefer not to say</option>${(inp.options || []).map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}</select>`;
+    else control = `<input type="text" id="${id}" autocomplete="off" maxlength="80" placeholder="${esc(inp.placeholder || "")}">`;
+    if (main) return `      <fieldset>\n        <legend>${inp.kind === "text" ? `<label for="${id}">${esc(inp.label)}</label>` : esc(inp.label)}</legend>\n        ${control}\n      </fieldset>`;
+    return `          <div class="field">\n            ${inp.kind === "text" || (inp.kind === "choice") ? `<label for="${id}">${esc(inp.label)}</label>` : `<span class="lbl">${esc(inp.label)}</span>`}\n            ${control}\n          </div>`;
+  };
+  const mainInputs = (raw.inputs || []).filter(i => i.place === "main").map(i => inputHtml(i, true)).join("\n");
+  const moreInputs = (raw.inputs || []).filter(i => i.place !== "main").map(i => inputHtml(i, false));
+  if (moreInputs.length) parts.splice(parts.findIndex(x => x.includes('for="own"')), 0, ...moreInputs);
   const fine = raw.fine_print ? esc(raw.fine_print.trim()) + " " : "";
   const slots = {
     lang: esc(raw.lang || "en-AU"), title: esc(raw.title), description: esc(raw.description), site_url: esc(raw.site_url),
     og_alt: esc(raw.og_alt), headline: esc(raw.headline), intro: esc(raw.intro),
+    // A paper band goes dark with the rest of the page in dark mode
+    // One long word ("saveourmidsems") must still fit a phone: shrink the headline to its longest word
+    h1_size: (() => { const n = Math.max(...String(raw.headline || raw.title || "").split(/\s+/).map(w => w.length), 1); return n > 7 ? `clamp(1.8rem, ${Math.min(13, 120 / n).toFixed(1)}vw, ${Math.min(7, 90 / n).toFixed(1)}rem)` : "clamp(3.2rem, 13vw, 7rem)"; })(),
+    band_dark: T.band === "paper" ? ` --band: #1b1e23; --band-ink: ${raw.colors.accent_dark || "#c9ced8"};` : "",
     color_band: T.band === "paper" ? "#f6f2ea" : raw.colors.band, color_band_ink: T.band === "paper" ? raw.colors.band : raw.colors.band_ink,
     font_link: esc(`https://fonts.googleapis.com/css2?family=${T.font.css}&display=swap`), display_stack: T.font.stack, radius: T.radius,
     display_stretch: T.font.stretch, display_weight: String(T.font.weight), display_case: T.upper ? "uppercase" : "none", display_leading: T.font.leading, color_accent: raw.colors.accent, color_accent_dark: raw.colors.accent_dark,
     visual_html: vis.html, visual_css: vis.css,
     lead_question: esc(raw.lead.question), lead_aria: esc(raw.lead.aria_label || raw.lead.question),
-    lead_options: raw.lead.options.map(o => chip("use", o.id, o.label)).join(""),
+    lead_options: raw.lead.options.map(o => optionFor(raw, o.label) ? chip("use", o.id, o.label).replace('<label class="chip">', `<label class="chip" data-for="${esc(optionFor(raw, o.label))}" hidden>`) : chip("use", o.id, o.label)).join(""),
     plans_html: raw.lead.plans ? `        <label class="check" for="plans"><input type="checkbox" id="plans"><span>${esc(raw.lead.plans.label)}</span></label>` : "",
     name_placeholder: esc(raw.name_placeholder || "e.g. Alex"),
     recipient_options: opts.map((o, i) => `<label for="mode-${o.id}"><input type="radio" name="mode" id="mode-${o.id}" value="${o.id}"${i === 0 ? " checked" : ""}><span>${esc(o.label)} (<span id="n-${o.id}">${o.to.length}</span>)</span></label>`).join("\n          "),
-    personal_html: parts.join("\n"),
+    personal_html: parts.join("\n"), main_inputs: mainInputs,
+    og_title: esc(pg.og_title || raw.title),
+    name_label: esc(pg.name_label || "Your first name"), send_label: esc(pg.send_label || "Send it to"),
+    more_label: esc(pg.more_label || "Make it more personal"), letter_label: esc(pg.letter_label || "Your letter"),
+    logo_html: httpsUrl(pg.logo) ? `    <img class="logo" src="${esc(pg.logo)}" alt="${esc(raw.title)} logo">\n` : "",
+    footer_html: footer ? `<footer class="wrap site-foot">${footer}</footer>\n` : "",
     fine_print: fine,
   };
   let html = tpl.replace(/\{\{(\w+)\}\}/g, (m, k) => { if (!(k in slots)) throw new Error(`Template slot ${m} has no value`); return slots[k]; });

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Campaign Letters</title>
+<link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <meta name="description" content="Make a free page where people answer one question and send their own letter to the people deciding. Every letter reads differently.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +18,12 @@
   .hero .btn { background: #fff; color: var(--c1); border-color: #fff; }
   .hero .btn.quiet { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
   .hero .btn.quiet:hover { background: rgba(255,255,255,.12); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .proof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 32px; align-items: center; border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); padding: 26px 0; }
+  .proof .proof-n { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(44px, 6.5vw, 84px); line-height: .9; max-width: 7ch; color: var(--c1); letter-spacing: -.02em; margin: 0; }
+  .proof h2 { font-size: 20px; margin: 0 0 4px; }
+  .proof p { font-size: 18px; color: var(--text-2); max-width: 56ch; margin: 0; }
+  @media (max-width: 640px) { .proof { grid-template-columns: 1fr; } }
   .sec { display: grid; gap: 20px; }
   .sec > h2 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -.015em; }
   .sec > p { font-size: 18px; color: var(--text-2); max-width: 60ch; }
@@ -40,7 +47,7 @@
 </style>
 </head>
 <body>
-<div class="top"><div class="bar"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span>Campaign Letters</a><a class="btn sm" href="/build/">Start a campaign</a></div></div>
+<div class="top"><div class="bar"><a class="brand" href="/"><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"> <rect x="4" y="7" width="17" height="21" rx="2.5" fill="#b3261e" transform="rotate(-14 12.5 17.5)"/> <rect x="9" y="5" width="17" height="21" rx="2.5" fill="#0e6470" transform="rotate(4 17.5 15.5)"/> <rect x="12" y="4" width="17" height="21" rx="2.5" fill="#2140c4" transform="rotate(14 20.5 14.5)"/> <g stroke="#fff" stroke-width="1.8" stroke-linecap="round" transform="rotate(14 20.5 14.5)">  <path d="M15.5 9.5h7"/><path d="M15.5 13.5h10"/><path d="M15.5 17.5h8"/> </g></svg>Campaign Letters</a><a class="btn sm" href="/build/">Start a campaign</a></div></div>
 
 <main class="land">
   <section class="hero">
@@ -49,9 +56,17 @@
     <div class="row"><a class="btn" href="/build/">Start a campaign</a><a class="btn quiet" href="https://saveourmidsems.github.io/" target="_blank" rel="noopener">See a live campaign</a></div>
   </section>
 
+  <section class="proof" aria-labelledby="worked">
+    <p class="proof-n" aria-hidden="true">Hundreds of messages</p>
+    <div>
+      <h2 id="worked"><span class="sr-only">Hundreds of messages </span>From fewer than 100 students</h2>
+      <p>Each student who used the Save Our Midsems page wrote to 20 or more decision-makers at once. The messages arrived over just a few days. ANU then withdrew its proposal to hold exams in the mid-semester break.</p>
+    </div>
+  </section>
+
   <section class="sec" aria-labelledby="try">
-    <h2 id="try">Try it</h2>
-    <p>This is Save Our Midsems, a real campaign at ANU. Tick what applies and watch the letter change.</p>
+    <h2 id="try">No two the same</h2>
+    <p>This is Save Our Midsems, a real campaign at ANU. Tick your answers and the letter is yours. Press Another version to see how the next person's would read.</p>
     <div class="demo">
       <div class="demo-form">
         <h3 id="q"></h3>
@@ -70,7 +85,7 @@
     <div class="howto">
       <div><span class="howto-n">1</span><b>Add what you have</b><p>Emails, statements, notes. We find the key points.</p></div>
       <div><span class="howto-n">2</span><b>Shape it</b><p>The question people answer and the points their letters make.</p></div>
-      <div><span class="howto-n">3</span><b>No two letters alike</b><p>Every paragraph comes in several versions.</p></div>
+      <div><span class="howto-n">3</span><b>Every letter different</b><p>Two people who tick the same boxes still get different letters: about <span id="nversions">16 billion</span> possible versions.</p></div>
       <div><span class="howto-n">4</span><b>Publish a free page</b><p>People send from their own email, on their phone.</p></div>
     </div>
   </section>
@@ -91,11 +106,12 @@
 </main>
 
 <script type="module">
-  import { composeLetter } from "/engine/compose.mjs";
+  import { composeLetter, countVersions, bigNumber } from "/engine/compose.mjs";
   const esc = (s) => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   const { C, question } = await (await fetch("/examples/save-our-midsems.json")).json();
   let seed = Math.random().toString(36).slice(2, 10);
   document.getElementById("q").textContent = question;
+  document.getElementById("nversions").textContent = bigNumber(countVersions(C));
   document.getElementById("opts").innerHTML = C.lead.options.map((o, i) => `<label class="o"><input type="checkbox" value="${o.id}"${i === 0 ? " checked" : ""}> ${esc(o.label)}</label>`).join("");
   function draw() {
     const uses = [...document.querySelectorAll("#opts input:checked")].map(i => i.value);

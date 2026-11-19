@@ -19,16 +19,14 @@ It started as [Save Our Midsems](https://saveourmidsems.github.io), built by han
 
 ## How a group makes a campaign
 
-1. **Start**: name the campaign and make its GitHub account (a guide walks through it; the builder checks it exists).
-2. **Material**: drop in emails, statements, notes. Key points are pulled out in the browser.
-3. **Set it up**: copy one prompt into Claude or ChatGPT (free plans work), paste the reply, then keep, edit or drop each suggestion: who's writing, who decides, the question, tick boxes, personal fields, points, asks.
-4. **Recipients**: lists of people, To/Cc, and the choices writers see, with a live preview.
-5. **Write**: a second prompt writes every variation. If a free plan cuts it short, the builder asks for only the rest.
-6. **Check**: hundreds of test letters checked automatically, sample letters to read, and an optional second-opinion review.
-7. **Design**: colour, headline type, band and corners, with a live preview.
-8. **Publish**: one click to the campaign's own `name.github.io`, or download and upload.
+1. **Start**: name the campaign, the group and the inbox that gets a Bcc copy of every letter, and make the campaign's own GitHub account (a guide with real screenshots walks through it; the builder checks it exists).
+2. **Your material**: drop in emails, statements, notes, PDFs or Word files. Key points are pulled out in the browser; nothing is uploaded.
+3. **Shape the letter**: copy one prompt into Claude or ChatGPT (free plans work), paste the reply, then approve each section: who's writing and to whom, the facts, the form (question, tick boxes, extra fields), the points and the asks.
+4. **Write and check**: a second prompt writes every version of every piece. If a free plan stops early, the builder asks for only the rest. Hundreds of test letters are checked automatically, with one-click fixes or a message to paste back to the AI, and an optional second opinion from a fresh chat.
+5. **Recipients**: lists of people, To and Cc, and the choices supporters see, with a live preview.
+6. **Design and publish**: ready-made looks, colour, type, band, corners, page wording, an optional custom element under the headline (described in words, built by the group's AI, cleaned and previewed here), then one click to publish to the campaign's own `name.github.io`, or download and upload. The builder tells the group when the live page is out of date and lets them publish the changes.
 
-Generic phrasing (greetings, closings, sign-offs, lead-ins) is built in; the AI writes only campaign-specific wording. Nothing about writers is stored anywhere; the builder saves a group's work in their own browser.
+Generic phrasing (greetings, openings, closings, sign-offs) is built in; the AI writes only campaign-specific wording. Nothing about supporters leaves their own browser: the campaign page keeps their unsent draft on their device only, and letters go from their own email. The builder saves a group's work in the group's browser, with backup files to move between computers.
 
 ## Commands
 
@@ -41,6 +39,12 @@ npm run dev
 ```
 
 Opens the builder at <http://127.0.0.1:8787>.
+
+```bash
+npm test
+```
+
+The quick tests: parity with Save Our Midsems, the custom-element security cases, and publishing against a simulated GitHub (new account, existing site, conflicts, rate limits, expired sign-in, offline). `npm run test:browser` (with `npm run dev` running) adds the end-to-end builder test, the finished-page checks and the accessibility audit.
 
 ```bash
 node tools/check.js save-our-midsems
@@ -59,3 +63,27 @@ node tests/dryrun.mjs
 ```
 
 The end-to-end builder test (needs `npm run dev` running). Screenshots land in `out/dryrun/`.
+
+```bash
+node tests/a11y.mjs
+```
+
+Accessibility audit (axe, WCAG 2.1 AA) of the landing page, every builder step and a finished campaign page, light and dark. Run `tests/dryrun.mjs` first.
+
+```bash
+node tests/visual-security.mjs
+```
+
+Tries every known way an AI-written custom element could escape its box (scripts, outside files, page-wide styles, colours outside the palette).
+
+```bash
+npm run test:letters
+```
+
+Writes 300 letters for each saved demo campaign (including two held out from tuning) and counts the problems reviewers looked for: lost ticks, "writing" twice, bare commands, broken greetings, missing identity, doubled closings, repeated figures and repeated paragraphs.
+
+```bash
+node tests/harness.mjs
+```
+
+Runs the builder's own code from the command line, so a person or an agent playing the group's AI can take a demo campaign (`demo-material/`) from material to a finished page. Run it with no arguments for the steps.

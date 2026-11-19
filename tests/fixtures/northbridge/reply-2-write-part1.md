@@ -5,26 +5,19 @@ page:
   description: "Northbridge University plans to close the Central Library overnight from 2027 without asking students. Write to the people deciding before the change is locked in."
   og_tagline: "Keep the Central Library open overnight"
   share_text: "Two minutes to ask Northbridge to keep the library open overnight:"
-answers:
-  after-late-shift: "study after I finish a late shift at work"
-  home-too-noisy: "find a quiet place to focus when home is too noisy"
-  group-assignments: "meet classmates for group assignments when everyone is finally free"
-  print-use-computer: "print and use a computer when I do not have my own"
-  before-exams-deadlines: "get work done in the days before a deadline"
-leads:
-  - "I use the library after 10pm to"
-  - "Like a lot of students, I rely on the library late at night. I go there to"
-  - "For me, the library at night is not optional. I need it to"
-  - "Most weeks, I am in the library after hours to"
-  - "Late at night, I use the library to"
 tails:
   - "Closing at 10pm would take that away."
   - "I do not have anywhere else to do that."
   - "A 10pm close would make that much harder."
   - "The new hours would leave me with nowhere to go."
-identities:
-  live-off-campus: ["I live off campus, so I cannot use the residential college study rooms. Students like me used the library overnight twice as often as college residents, and closing it at 10pm leaves us with nowhere to study.", "As an off-campus student, the library is my study space after hours. College study rooms are not open to me, so a 10pm close means losing the only quiet space I have at night."]
-  work-while-study: ["I work while I study, so my study time starts when my shift ends. If the library closes at 10pm, I lose most of the hours I actually have.", "I have a job alongside my degree. Many nights the library is the only place I can study after work, and the new hours would cut that off."]
+fields:
+  many-nights-week:
+    most-nights: ["I am there after 10pm most nights of the week. Losing those hours would take away most of the time I have to study.", "Most nights, I am still in the library after 10pm. The new hours would cut out the majority of my study time."]
+    once-or-twice: ["I use the library late once or twice a week, usually when there is nowhere else I can work. Those nights matter more than the number suggests.", "Once or twice a week, the library after 10pm is the only place I can get work done."]
+    around-deadlines: ["In the weeks before a deadline, I rely on the library late at night. That is exactly when a 10pm close would hurt most.", "When deadlines are close, I am in the library late. Those are the nights I can least afford to lose."]
+  any-of-these:
+    i-live-off: ["I live off campus, so I cannot use the residential college study rooms. Students like me used the library overnight twice as often as college residents, and closing it at 10pm leaves us with nowhere to study.", "As an off-campus student, the library is my study space after hours. College study rooms are not open to me, so a 10pm close means losing the only quiet space I have at night."]
+    i-work-while: ["I work while I study, so my study time starts when my shift ends. If the library closes at 10pm, I lose most of the hours I actually have.", "I have a job alongside my degree. Many nights the library is the only place I can study after work, and the new hours would cut that off."]
 asks:
   ask1:
     list: ["Keep the Central Library open 24 hours during semester in 2027 while students are consulted.", "Keep 24-hour opening in place for 2027 until students have had a say."]

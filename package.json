@@ -6,15 +6,19 @@
   "scripts": {
     "build": "node tools/build.js",
     "check": "node tools/check.js",
-    "samples": "node tools/samples.js",
-    "screens": "node tools/screens.js",
     "bundle": "node tools/bundle.js",
     "dev": "node tools/bundle.js && wrangler dev",
-    "deploy": "node tools/bundle.js && wrangler deploy"
+    "deploy": "node tools/bundle.js && wrangler deploy",
+    "test": "node tools/bundle.js && node tools/check.js save-our-midsems && node tests/visual-security.mjs && node tests/publish-mock.mjs",
+    "test:browser": "node tests/dryrun.mjs && node tools/check.js out/dryrun/site && node tests/a11y.mjs",
+    "test:letters": "node tests/letter-quality.mjs"
   },
   "devDependencies": {
+    "axe-core": "^4.10.2",
     "js-yaml": "^5.5.0",
     "jsdom": "^29.1.1",
+    "mammoth": "^1.13.0",
+    "pdfjs-dist": "^4.10.38",
     "playwright-core": "^1.65.1",
     "wrangler": "^4.165.0"
   }

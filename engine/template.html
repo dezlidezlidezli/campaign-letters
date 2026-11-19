@@ -8,14 +8,14 @@
 <meta name="description" content="{{description}}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{site_url}}">
-<meta property="og:title" content="{{title}}">
+<meta property="og:title" content="{{og_title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="{{site_url}}og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{{og_alt}}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:title" content="{{og_title}}">
 <meta name="twitter:description" content="{{description}}">
 <meta name="twitter:image" content="{{site_url}}og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,13 +47,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #131518; --surface: #1b1e23; --ink: #eceef1; --muted: #a3a9b3; --line: #30353d;
-    --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;
+    --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;{{band_dark}}
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --paper: #131518; --surface: #1b1e23; --ink: #eceef1; --muted: #a3a9b3; --line: #30353d;
-  --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;
+  --accent: {{color_accent_dark}}; --accent-ink: #131518; --warn: #ff8a80;{{band_dark}}
   color-scheme: dark;
 }
 
@@ -74,9 +74,11 @@ h1 {
   font-stretch: var(--h1-stretch);
   font-weight: var(--h1-weight);
   text-transform: var(--h1-case);
-  font-size: clamp(3.2rem, 13vw, 7rem);
+  font-size: {{h1_size}};
   line-height: var(--h1-leading);
+  overflow-wrap: break-word;
   letter-spacing: -.005em;
+  word-spacing: .12em;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -93,7 +95,9 @@ h1 {
 .wk:last-child { border-right: 0; }
 .wk.brk { background: var(--band-ink); color: var(--band); font-weight: 800; letter-spacing: .06em; }
 .strip-cap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: .82rem; opacity: .85; }
+.custom-visual { text-align: left; margin-top: 10px; contain: paint; position: relative; overflow: hidden; isolation: isolate; max-width: 100%; }
 {{visual_css}}
+.custom-visual { contain: paint !important; overflow: hidden !important; position: relative !important; margin: 10px 0 0 !important; inset: auto !important; transform: none !important; }
 
 /* ---------- Body ---------- */
 main.bench { display: grid; gap: 28px; padding-block: 30px 44px; grid-template-columns: minmax(0, 1fr); }
@@ -177,6 +181,9 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .share { display: grid; gap: 8px; border: 1px solid var(--accent); padding: 10px 12px; background: var(--paper); }
 .share-q { margin: 0; }
 
+.site-foot { border-top: 1px solid var(--line); padding-block: 18px 34px; font-size: .86rem; color: var(--muted); display: grid; gap: 4px; }
+.site-foot p { margin: 0; }
+.logo { max-height: 56px; max-width: 220px; width: auto; display: block; }
 .toast {
   position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
   background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: var(--radius); font-weight: 700; font-size: .9rem;
@@ -196,7 +203,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 <body>
 <header class="band">
   <div class="wrap band-in">
-    <h1>{{headline}}</h1>
+{{logo_html}}    <h1>{{headline}}</h1>
     <p class="lede">{{intro}}</p>
 {{visual_html}}
   </div>
@@ -211,19 +218,20 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
         <div class="chips" id="uses" role="group" aria-label="{{lead_aria}}">{{lead_options}}</div>
 {{plans_html}}
       </fieldset>
+{{main_inputs}}
 
       <fieldset>
-        <legend><label for="name">Your first name</label></legend>
-        <input type="text" id="name" autocomplete="given-name" placeholder="{{name_placeholder}}">
+        <legend><label for="name">{{name_label}}</label></legend>
+        <input type="text" id="name" maxlength="40" autocomplete="given-name" placeholder="{{name_placeholder}}">
       </fieldset>
 
       <fieldset>
-        <legend>Send it to</legend>
+        <legend>{{send_label}}</legend>
         <div class="seg" role="radiogroup" aria-label="Recipient list">{{recipient_options}}</div>
       </fieldset>
 
       <details class="more" id="more">
-        <summary>Make it more personal</summary>
+        <summary>{{more_label}}</summary>
         <div class="more-in">
 {{personal_html}}
         </div>
@@ -232,7 +240,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 
     <section class="draft" aria-labelledby="draftTitle">
       <div class="draft-head">
-        <h2 id="draftTitle">Your letter</h2>
+        <h2 id="draftTitle">{{letter_label}}</h2>
         <button type="button" class="btn sm" id="reword">Reword</button>
       </div>
       <div class="hdrs">
@@ -240,7 +248,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
         <div class="hdr" id="ccRow"><span class="k">Cc</span><span class="v addr" id="oCc"></span><button type="button" class="btn sm" data-copy="cc">Copy</button></div>
         <div class="hdr"><span class="k">Subject</span><span class="v subj" id="oSubj"></span><button type="button" class="btn sm" data-copy="subject">Copy</button></div>
       </div>
-      <pre class="letter" id="oBody" aria-live="polite"></pre>
+      <pre class="letter" id="oBody" aria-live="polite" tabindex="0" aria-label="Your letter"></pre>
       <div class="actions">
         <p class="status" id="status"></p>
         <div class="btns">
@@ -259,7 +267,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
       </div>
     </section>
   </main>
-
+{{footer_html}}
 </div>
 <div class="toast" id="toast" role="status"></div>
 

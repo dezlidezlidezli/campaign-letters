@@ -32,7 +32,7 @@ visual:
 
 # ---------- Sending and counting ----------
 campaign_inbox: sa.gensec+midsems-campaign@anu.edu.au
-subject_keyword: null        # open decision: set one word every subject must contain
+subject_keyword: null        # deliberately none: a shared word would let recipients filter every letter
 do_not_mention: [PARSA]
 
 # ---------- Form ----------

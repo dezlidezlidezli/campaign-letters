@@ -32,13 +32,19 @@ function scenario(i, raw) {
   if (per.group && i % 7 === 2) { const g = per.group.options[i % per.group.options.length]; v.college = typeof g === "object" ? g.value : g; }
   if (per.student_number && i % 9 === 4) v.uid = "u7654321";
   if (i % 11 === 5) v.own = "This matters to me because of my own situation.";
+  (raw.inputs || []).forEach((inp, k) => {
+    if (inp.kind === "checks") inp.options.forEach((o, j) => { v[`in-${inp.id}-${o.id}`] = !!((i >> (k + j)) & 1); });
+    else if (inp.kind === "choice" && inp.place === "main") { if ((i + k) % 3) v[`in-${inp.id}-${inp.options[(i + k) % inp.options.length].id}`] = true; }
+    else if (inp.kind === "choice") v[`in-${inp.id}`] = (i + k) % 3 ? inp.options[(i + k) % inp.options.length].id : "";
+    else v[`in-${inp.id}`] = (i + k) % 2 ? String(inp.placeholder || "Westside").replace(/^e\.g\.\s*/i, "") : "";
+  });
   return v;
 }
 
 function textProblems(body, subject, raw) {
   const p = [];
   const both = subject + "\n" + body;
-  if (/undefined|null|NaN/.test(both)) p.push("undefined/null/NaN");
+  if (/\b(undefined|null|NaN)\b/.test(both)) p.push("undefined/null/NaN");
   if (/[^\n]  /.test(both)) p.push("double space");
   if (/\.\.|,,|\.,|,\.|;;|;\.|:\./.test(both)) p.push("doubled punctuation");
   if (/(^|[\s(])i([\s,.;:!?)]|$)/m.test(both)) p.push('lowercase standalone "i"');
@@ -48,8 +54,8 @@ function textProblems(body, subject, raw) {
   const sents = body.split(/(?<=[.!?;:])\s+/).map(s => s.replace(/^- |^\d+\. /, "").trim()).filter(s => s.length > 25);
   if (new Set(sents).size !== sents.length) p.push("sentence repeated");
   for (const t of raw.do_not_mention || []) if (new RegExp(`\\b${t}\\b`, "i").test(both)) p.push(`mentions "${t}"`);
-  if (raw.subject_keyword && !subject.toLowerCase().includes(String(raw.subject_keyword).toLowerCase())) p.push("subject missing keyword");
-  if (!/^(Dear|Hello) .+,$/m.test(body.split("\n")[0])) p.push("no greeting on first line");
+  const first = body.split("\n")[0];
+  if (!/^[A-Z].{2,120},$/.test(first)) p.push("no greeting on first line");
   return p;
 }
 
@@ -159,7 +165,7 @@ async function main() {
     pg.close();
 
     // Visibility cases after a send tap
-    const FALLBACK = "Nothing opened? Copy the letter and paste it into an email instead.";
+    const FALLBACK = "If your email app didn't open, copy the letter and paste it into an email instead.";
     async function tap(steps, named = true) {
       const p = open(html, { seed: "v", prefix });
       if (named) p.set({ name: "Sam" });

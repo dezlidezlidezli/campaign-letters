@@ -31,6 +31,8 @@ Then add this to `wrangler.toml` and run `npm run deploy` again:
 PUBLIC_ORIGIN = "https://campaigns.yourdomain.org"
 ```
 
+From then on, share only that address: "Sign in with GitHub" works from one address only (the one in the GitHub app's callback URL).
+
 ## 3. "Sign in with GitHub" (one-click publishing)
 
 1. On GitHub, signed in as whichever account should own the builder (ideally an organisation account that outlives any one person), go to **Settings → Developer settings → OAuth Apps → New OAuth App**.
@@ -48,12 +50,19 @@ PUBLIC_ORIGIN = "https://campaigns.yourdomain.org"
    npx wrangler secret put GITHUB_CLIENT_SECRET
    ```
 
-The builder never stores anyone's GitHub sign-in: it goes straight to their browser tab and is forgotten when they close it.
+The builder never stores anyone's GitHub sign-in on a server: it goes straight to their browser tab and is forgotten when they close the tab. It asks for GitHub's `public_repo` permission, which is what creating and updating the campaign's public site needs; that's one reason each campaign gets its own GitHub account.
 
 ## Updating
 
-After changing anything in `engine/`, `site/` or `worker/`:
+After changing anything in `engine/`, `site/` or `worker/` (`npm run deploy` bundles the engine first; running `wrangler deploy` on its own would ship an old copy):
 
 ```bash
 npm run deploy
 ```
+
+## Before you tell groups about it
+
+1. Run the tests: `npm test`, then `npm run dev` and `npm run test:browser` in another terminal.
+2. On the live builder, make a throwaway campaign with one of the folders in `demo-material/`, using a throwaway GitHub account named after it. Publish with **Sign in with GitHub**, open the page on a phone, send yourself a letter, and check the Bcc copy arrives.
+3. Change something, come back to **Design and publish**, and check it offers **Publish the changes** and the live page updates.
+4. Delete the throwaway GitHub account afterwards (Settings → Account → Delete account).
