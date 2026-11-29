@@ -253,7 +253,10 @@ function composeLetter(C, seed, v) {
   for (let i = 0; asks.length < C.min_asks && i < OPTIONAL_ASKS.length; i++) if (!asks.some(a => a.list === OPTIONAL_ASKS[i].list)) asks.push(OPTIONAL_ASKS[i]);
   // The main ask stays first; the others may come in any order
   if (MORE && chance("askorder", 0.35) && asks.length > 2) asks = [asks[0], ...shuffled(asks.slice(1).map((a, i) => ({ ...a, id: a.id || "r" + i })), "askorder")];
-  if (MORE && shape === "askfirst") asks = asks.filter(a => a.list !== REQUIRED_ASK.list);
+  // The opening already makes the main ask ("I'm writing to ask the Council to keep…"): the closing asks don't repeat it
+  const key = (t) => String(t).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w.length > 3);
+  const openAsks = MORE && [...(REQUIRED_ASK.prose || []), ...(REQUIRED_ASK.list || [])].some(a => { const w = key(a).slice(0, 4); const t = key(topic); return w.length >= 3 && w.every(x => t.includes(x)); });
+  if (MORE && (shape === "askfirst" || openAsks) && asks.length > 1) asks = asks.filter(a => a.list !== REQUIRED_ASK.list);
   let askP = "";
   if (shape === "askfirst" && (chance("askfirst-noask", 0.5) || !asks.length)) askP = "";
   else {
