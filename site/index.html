@@ -6,6 +6,15 @@
 <title>Campaign Letters</title>
 <link rel="icon" href="/img/logo.svg" type="image/svg+xml">
 <meta name="description" content="Make a free page where people answer one question and send their own letter to the people deciding. Every letter reads differently.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Campaign Letters">
+<meta property="og:title" content="Campaign Letters: write to the people deciding">
+<meta property="og:description" content="Free letter-writing campaign pages for community groups. Supporters answer a question, add their name and send their own letter. Every one reads differently.">
+<meta property="og:image" content="/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f4efe6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&family=Archivo:wdth,wght@62..100,500..900&display=swap">
@@ -15,15 +24,39 @@
   .hero { background: var(--c1); color: #fff; border-radius: 20px; padding: clamp(32px, 6vw, 72px); display: grid; gap: 22px; }
   .hero h1 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; letter-spacing: -.02em; line-height: .92; font-size: clamp(52px, 9vw, 120px); max-width: 11ch; }
   .hero p { font-size: clamp(18px, 2vw, 22px); max-width: 44ch; opacity: .94; }
+  .hero { position: relative; overflow: hidden; }
+  .hero-text { display: grid; gap: 22px; align-content: center; }
+  .hero-shot { display: none; }
+  @media (min-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr) 280px; column-gap: 48px; }
+    .hero-shot { display: block; margin: 0 0 -140px; align-self: start; transform: rotate(4deg); }
+    .hero-shot img { display: block; width: 100%; height: auto; border-radius: 30px; border: 9px solid #15161a; box-shadow: 0 24px 48px rgba(0,0,0,.28); }
+    .hero-shot figcaption { font-size: 13px; opacity: .85; margin-top: 10px; transform: rotate(-4deg); }
+  }
+  .hero .hero-who { font-size: 16px; opacity: .85; margin-top: -8px; }
   .hero .btn { background: #fff; color: var(--c1); border-color: #fff; }
   .hero .btn.quiet { background: transparent; color: #fff; border-color: rgba(255,255,255,.5); }
   .hero .btn.quiet:hover { background: rgba(255,255,255,.12); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .proof { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 32px; align-items: center; border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); padding: 26px 0; }
-  .proof .proof-n { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(44px, 6.5vw, 84px); line-height: .9; max-width: 7ch; color: var(--c1); letter-spacing: -.02em; margin: 0; }
-  .proof h2 { font-size: 20px; margin: 0 0 4px; }
-  .proof p { font-size: 18px; color: var(--text-2); max-width: 56ch; margin: 0; }
-  @media (max-width: 640px) { .proof { grid-template-columns: 1fr; } }
+  .cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); padding: 28px 0; }
+  .case { display: grid; gap: 6px; align-content: start; }
+  .case .case-n { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(40px, 5vw, 64px); line-height: .92; color: var(--c1); letter-spacing: -.02em; margin: 0 0 4px; }
+  .case:nth-child(3) .case-n { color: var(--c5); }
+  .case h3 { font-size: 20px; margin: 0; }
+  .case p { font-size: 17px; color: var(--text-2); max-width: 56ch; margin: 0; }
+  .case a { color: var(--text); }
+  .shows { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .show { display: grid; gap: 6px; text-decoration: none; color: var(--text); }
+  .show img { width: 100%; height: 320px; object-fit: cover; object-position: top; border-radius: var(--r); border: 1px solid var(--hair); background: var(--card); transition: transform .15s; }
+  .show:hover img { transform: translateY(-2px); }
+  .show b { font-size: 17px; margin-top: 4px; }
+  .show span { color: var(--text-2); font-size: 15px; }
+  .faq { display: grid; gap: 10px; max-width: 760px; }
+  .faq details { background: var(--card); border: 1px solid var(--hair); border-radius: var(--r); padding: 14px 18px; }
+  .faq summary { cursor: pointer; font-weight: 600; font-size: 17px; }
+  .faq p { margin: 10px 0 0; color: var(--text-2); font-size: 16px; max-width: 62ch; }
+  .foot { max-width: var(--wrap); margin: 0 auto; padding: 8px var(--margin) 48px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 15px; color: var(--text-2); }
+  .foot a { color: var(--text); }
   .sec { display: grid; gap: 20px; }
   .sec > h2 { font-family: var(--poster); font-stretch: 75%; font-weight: 800; font-size: clamp(34px, 4.6vw, 54px); letter-spacing: -.015em; }
   .sec > p { font-size: 18px; color: var(--text-2); max-width: 60ch; }
@@ -51,17 +84,27 @@
 
 <main class="land">
   <section class="hero">
+    <div class="hero-text">
     <h1>Write to the people deciding.</h1>
     <p>Make a free page where people answer one question and send their own letter. Every letter reads differently.</p>
-    <div class="row"><a class="btn" href="/build/">Start a campaign</a><a class="btn quiet" href="https://saveourmidsems.github.io/" target="_blank" rel="noopener">See a live campaign</a></div>
+    <p class="hero-who">For residents, tenants, parents, staff and students writing to a council, a board or a university.</p>
+    <div class="row"><a class="btn" href="/build/">Start a campaign</a><a class="btn quiet" href="/build/?try">Try the example</a><a class="btn quiet" href="https://saveourmidsems.github.io/" target="_blank" rel="noopener">See a real campaign</a></div>
+    </div>
+    <figure class="hero-shot"><img src="/img/midsems-phone.jpg" width="596" height="1100" alt="The Save Our Midsems page on a phone. It asks what students use the mid-semester break for, with answers to tick."></figure>
   </section>
 
-  <section class="proof" aria-labelledby="worked">
-    <p class="proof-n" aria-hidden="true">Hundreds of messages</p>
-    <div>
-      <h2 id="worked"><span class="sr-only">Hundreds of messages </span>From fewer than 100 students</h2>
-      <p>Each student who used the Save Our Midsems page wrote to 20 or more decision-makers at once. The messages arrived over just a few days. ANU then withdrew its proposal to hold exams in the mid-semester break.</p>
-    </div>
+  <section class="cases" aria-labelledby="worked">
+    <h2 id="worked" class="sr-only">Where it's been used</h2>
+    <article class="case">
+      <p class="case-n" aria-hidden="true">Hundreds of messages</p>
+      <h3><span class="sr-only">Hundreds of messages </span>from fewer than 100 students</h3>
+      <p>Each student who used the <a href="https://saveourmidsems.github.io/" target="_blank" rel="noopener">Save Our Midsems</a> page wrote to 20 or more decision-makers at once. The messages arrived over just a few days. ANU then withdrew its proposal to hold exams in the mid-semester break.</p>
+    </article>
+    <article class="case">
+      <p class="case-n" aria-hidden="true">300+ students</p>
+      <h3><span class="sr-only">300+ students </span>visited the page for writing to CASS decision-makers</h3>
+      <p>When ANU proposed cuts to its College of Arts and Social Sciences, ANUSA, the CASS student representatives and No Cuts at ANU shared a page for writing to the people deciding. More than 300 students visited it, and the ANUSA president alone was copied into around 40 of the emails.</p>
+    </article>
   </section>
 
   <section class="sec" aria-labelledby="try">
@@ -94,9 +137,22 @@
     <h2 id="not">What it won't do</h2>
     <ul class="nots">
       <li><b>Send on anyone's behalf</b>Every letter goes from the writer's own email, in their own name.</li>
-      <li><b>Track anyone</b>No tracking pixels, no accounts for writers. Letters are counted by a copy to your inbox, and the page says so.</li>
+      <li><b>Track anyone</b>No analytics, no cookies and no sign-up for writers. Letters are counted by a copy to your inbox, and the page says so. (The fonts come from Google Fonts; the <a href="/privacy/">privacy page</a> explains.)</li>
       <li><b>Cost anything</b>Pages are hosted free on GitHub. No card needed.</li>
     </ul>
+  </section>
+
+  <section class="sec" aria-labelledby="faq">
+    <h2 id="faq">Questions groups ask</h2>
+    <div class="faq">
+      <details><summary>Is it really free?</summary><p>Yes. The builder is free, the page is hosted free on GitHub, and the writing step uses your own free Claude or ChatGPT chat. Nobody asks for a card.</p></details>
+      <details><summary>Do we need to know how to code?</summary><p>No. You fill in forms, paste text between the builder and a chat, and press publish. The one technical bit, making a free GitHub account for the campaign, has a step-by-step guide with pictures.</p></details>
+      <details><summary>Who sees the material we add?</summary><p>Your files stay in your browser. Nothing goes to us. You choose what to paste into your own chat, the same as if you'd asked it for help yourself.</p></details>
+      <details><summary>What do decision-makers actually get?</summary><p>Separate emails from real people, sent from their own addresses and signed with their own names. Each one is worded differently, with its own subject line, so there's no form letter to set aside and no shared phrase to filter on.</p></details>
+      <details><summary>How do we know how many letters went out?</summary><p>Each letter is also sent to your campaign inbox as a Bcc, and the page tells writers this. Count the copies, or set up a filter to file them.</p></details>
+      <details><summary>Can we change the page after it's live?</summary><p>Yes. Change anything in the builder and it tells you the live page is out of date. One click puts the new version up at the same address.</p></details>
+      <details><summary>What if our group has more than one kind of supporter?</summary><p>Parents and students, nurses and patients, staff and residents: the page can ask who someone is and show them only the options that fit, so nobody ends up claiming something that isn't true for them.</p></details>
+    </div>
   </section>
 
   <section class="end">
@@ -104,6 +160,12 @@
     <a class="btn" href="/build/">Start a campaign</a>
   </section>
 </main>
+<footer class="foot">
+  <span>Campaign Letters is free to use.</span>
+  <a href="/build/">Start a campaign</a>
+  <a href="/build/?try">Try the example</a>
+  <a href="/privacy/">Privacy</a>
+</footer>
 
 <script type="module">
   import { composeLetter, countVersions, bigNumber } from "/engine/compose.mjs";

@@ -31,6 +31,8 @@ Then add this to `wrangler.toml` and run `npm run deploy` again:
 PUBLIC_ORIGIN = "https://campaigns.yourdomain.org"
 ```
 
+Also put the full address into the share-image tags, so every app shows the picture when the link is shared: in `site/index.html`, `site/build/index.html` and `site/privacy/index.html`, change `content="/img/og.png"` to `content="https://campaigns.yourdomain.org/img/og.png"`.
+
 From then on, share only that address: "Sign in with GitHub" works from one address only (the one in the GitHub app's callback URL).
 
 ## 3. "Sign in with GitHub" (one-click publishing)
@@ -50,7 +52,7 @@ From then on, share only that address: "Sign in with GitHub" works from one addr
    npx wrangler secret put GITHUB_CLIENT_SECRET
    ```
 
-The builder never stores anyone's GitHub sign-in on a server: it goes straight to their browser tab and is forgotten when they close the tab. It asks for GitHub's `public_repo` permission, which is what creating and updating the campaign's public site needs; that's one reason each campaign gets its own GitHub account.
+The builder never stores anyone's GitHub sign-in on a server. It goes straight to their browser tab (never into an address or the browser history) and is forgotten when they close the tab. **Sign out** on Design and publish cancels it at GitHub, and a sign-in for the wrong account is cancelled straight away. It asks for GitHub's `public_repo` permission, which is what creating and updating the campaign's public site needs; that's one reason each campaign gets its own GitHub account.
 
 ## Updating
 
@@ -65,4 +67,5 @@ npm run deploy
 1. Run the tests: `npm test`, then `npm run dev` and `npm run test:browser` in another terminal.
 2. On the live builder, make a throwaway campaign with one of the folders in `demo-material/`, using a throwaway GitHub account named after it. Publish with **Sign in with GitHub**, open the page on a phone, send yourself a letter, and check the Bcc copy arrives.
 3. Change something, come back to **Design and publish**, and check it offers **Publish the changes** and the live page updates.
-4. Delete the throwaway GitHub account afterwards (Settings → Account → Delete account).
+4. Press **Sign out**, then check the builder asks you to sign in again. Sign in once as a different (personal) account and check it says it didn't keep that sign-in.
+5. Delete the throwaway GitHub account afterwards (Settings → Account → Delete account).

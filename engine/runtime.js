@@ -27,6 +27,7 @@
     return OPTIONS.find(o => el && o.id === el.value) || OPTIONS[0];
   };
   const checked = (sel) => [...document.querySelectorAll(sel + " input:checked")].map(i => i.value);
+  let nudged = false;
   const val = (id) => { const el = $(id); return el && typeof el.value === "string" ? el.value.trim() : ""; };
 
   /* ===== Short address lists: first two, then "and N more" (tap to show all) ===== */
@@ -74,12 +75,13 @@
     $("oBody").innerHTML = esc(L.body).split(L.nameSlot).join("<mark>" + L.nameSlot + "</mark>");
 
     const st = $("status");
-    st.textContent = L.status; st.className = L.ok ? "status" : "status bad";
+    // What's missing shows quietly at first, and in red once they've tried to send without it
+    st.textContent = L.status; st.className = L.ok || !nudged ? "status" : "status bad";
     $("outlookApp").href = L.outlook;
     $("mailto").href = L.mailto;
     ["outlookApp", "mailto"].forEach(id => $(id).setAttribute("aria-disabled", L.ok ? "false" : "true"));
     // No copying the letter until it's signed with a first name
-    $("copyLetter").disabled = !L.ok;
+    $("copyLetter").setAttribute("aria-disabled", L.ok ? "false" : "true");
 
     saveDraft();
   }
@@ -100,7 +102,7 @@
   document.addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-copy]");
     if (!b) return;
-    if (b.disabled) return;
+    if (b.getAttribute("aria-disabled") === "true") { nudged = true; compose(); return; }
     const key = b.dataset.copy, text = current[key] || "";
     const done = () => toast(`${LABELS[key]} copied`);
     const fail = () => { if (fallbackCopy(text)) done(); else toast("Couldn't copy. Select the text and copy it manually."); };
@@ -108,7 +110,7 @@
   });
   let stopWatching = null;   // repeated taps replace the previous watch rather than piling up
   ["outlookApp", "mailto"].forEach(id => $(id).addEventListener("click", (ev) => {
-    if ($(id).getAttribute("aria-disabled") === "true") { ev.preventDefault(); return; }
+    if ($(id).getAttribute("aria-disabled") === "true") { ev.preventDefault(); nudged = true; compose(); return; }
     if (stopWatching) stopWatching();
     // App and email links can be blocked by some in-app browsers. If the page is still
     // in front a moment later, nothing opened, so point people to a fallback.
@@ -201,6 +203,7 @@
   // Always open on the first (smallest) recipient option, even if this browser saved another
   if (draft) OPTIONS.forEach(o => { delete draft["mode-" + o.id]; });
   applyDraft(draft);
+  showForKind();   // a restored "Who are you?" answer shows (and keeps) its own options
   $("mode-" + OPTIONS[0].id).checked = true;
   compose();
 })();

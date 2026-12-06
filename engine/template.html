@@ -173,7 +173,8 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .btn.primary { background: var(--accent); color: var(--accent-ink); }
 .btn:hover { text-decoration: underline; }
 .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.btn[aria-disabled="true"], .btn:disabled { opacity: .4; pointer-events: none; }
+.btn:disabled { opacity: .4; pointer-events: none; }
+.btn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .btn.sm { padding: 3px 8px; font-size: .8rem; font-weight: 600; }
 .fine { font-size: .84rem; color: var(--muted); margin: 0; }
 .more-addrs { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
@@ -241,7 +242,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
     <section class="draft" aria-labelledby="draftTitle">
       <div class="draft-head">
         <h2 id="draftTitle">{{letter_label}}</h2>
-        <button type="button" class="btn sm" id="reword">Reword</button>
+        <button type="button" class="btn sm" id="reword">Another version</button>
       </div>
       <div class="hdrs">
         <div class="hdr"><span class="k">To</span><span class="v addr" id="oTo"></span><button type="button" class="btn sm" data-copy="to">Copy</button></div>

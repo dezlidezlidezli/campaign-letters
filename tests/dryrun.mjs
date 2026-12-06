@@ -84,7 +84,7 @@ await page.click('[data-sel="f1"]'); await page.waitForTimeout(250);
 await page.fill('[data-fieldopts="1"]', "I live off campus | Off-campus students used the library overnight twice as often as college residents, and can't use college study rooms.\nI work while I study | Working students can only study after their shifts, and closing at 10pm cuts them off.");
 await page.click(".poster h1"); await page.waitForTimeout(300);
 await snap("shape-form");
-ok(/Approve 5 more sections/.test(await page.textContent(".nav")), "the fixed bar says how many sections are left");
+ok(/Next section to approve \(5 left\)/.test(await page.textContent(".nav")), "the fixed bar says how many sections are left");
 for (const key of ["who", "facts", "form", "points", "asks"]) { await page.click(`[data-ok="${key}"]`); await page.waitForTimeout(250); }
 ok(/Next: write every version/.test(await page.textContent(".nav")), "once every section is approved, Next moves on");
 await snap("shape-approved");

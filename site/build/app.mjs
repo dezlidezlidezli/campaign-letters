@@ -1,7 +1,7 @@
 // The campaign builder. Everything is saved in this browser (localStorage) on every change, so
 // people can close the tab and pick up where they left off. Nothing leaves the browser until they
 // copy a prompt into their own AI, or publish to their own GitHub account.
-import { recipientChoices, readReply, takePlan, takeWriting, writingMissing, parseRecipients, newPerson, planArgs, activePlan, ctxOf,
+import { recipientChoices, readReply, noProto, takePlan, takeWriting, writingMissing, parseRecipients, newPerson, planArgs, activePlan, ctxOf,
   assemble, contentForReview, applyFix, PALETTES, pagesUrl, slugId, toYaml, parseStrip, greetingsFor } from "./assemble.mjs";
 import { planPrompt, writePrompt, continuePrompt, reviewPrompt, fixPrompt, designPrompt, PROMPT_LIMIT } from "./prompts.mjs";
 import { takeVisual } from "./visual.mjs";
@@ -25,13 +25,16 @@ const fresh = () => ({
   gen: { frame: null, args: {}, phrasing: null },
   pastes: {},
   review: { findings: [], pasted: false, readThrough: false },
-  design: { palette: "Cobalt", custom: "", font: "poster", uppercase: "auto", band: "solid", corners: "square", hideStrip: false, strip: { cells: "", left: "", right: "", label: "" }, visual: null, visualIdea: "", visualChange: "", hideVisual: false },
+  design: { palette: "Cobalt", custom: "", font: "poster", uppercase: "as", band: "solid", corners: "square", hideStrip: false, strip: { cells: "", left: "", right: "", label: "" }, visual: null, visualIdea: "", visualChange: "", hideVisual: false },
   published: null,
 });
 let S;
+// The example's replies are pasted in parts; while that runs, half-read results aren't shown
+let exampleBusy = false, exampleLoading = false;
 // Every way of loading saved work (this browser, or a backup file) goes through here
 function hydrate(obj) {
   if (obj != null && (typeof obj !== "object" || Array.isArray(obj))) throw new Error("not a builder file");
+  obj = noProto(obj);
   const base = fresh(), st = Object.assign(base, obj || {});
   // Each part gets any settings added since it was saved
   for (const k of ["profile", "brief", "material", "recipients", "review", "design"]) st[k] = Object.assign(fresh()[k], obj && typeof obj[k] === "object" && !Array.isArray(obj[k]) ? obj[k] : {});
@@ -39,6 +42,17 @@ function hydrate(obj) {
   if (!Array.isArray(st.recipients.choices)) st.recipients.choices = [];
   if (!Array.isArray(st.recipients.people)) st.recipients.people = [];
   if (!Array.isArray(st.recipients.groups) || !st.recipients.groups.length) st.recipients.groups = fresh().recipients.groups;
+  // List ids go into the page's markup: anything but g1, g2… is renamed, and people and choices follow
+  const rename = new Map();
+  st.recipients.groups = st.recipients.groups.filter(g => g && typeof g === "object").map((g, i) => {
+    const id = /^g\d{1,4}$/.test(g.id) ? g.id : "g" + (100 + i);
+    rename.set(g.id, id); return { id, label: typeof g.label === "string" ? g.label : "" };
+  });
+  if (!st.recipients.groups.length) st.recipients.groups = fresh().recipients.groups;
+  const ids = new Set(st.recipients.groups.map(g => g.id)), fix = (l) => (Array.isArray(l) ? l : []).map(id => rename.get(id) || id).filter(id => ids.has(id));
+  st.recipients.people = st.recipients.people.filter(p => p && typeof p === "object").map(p => { const g = fix(p.groups); return { ...p, groups: g.length ? g : [st.recipients.groups[0].id] }; });
+  st.recipients.choices = st.recipients.choices.filter(c => c && typeof c === "object").map(c => ({ label: typeof c.label === "string" ? c.label : "", groups: fix(c.groups) })).filter(c => c.groups.length);
+  if (st.design.visual && typeof st.design.visual === "object") st.design.visual.removed = Math.max(0, Number(st.design.visual.removed) || 0);
   if (!Array.isArray(st.facts)) st.facts = [];
   if (!st.gen || typeof st.gen !== "object") st.gen = fresh().gen;
   for (const k of ["brief", "profile"]) for (const [f, v] of Object.entries(st[k])) if (v != null && typeof v === "object" && !Array.isArray(v)) st[k][f] = "";
@@ -104,7 +118,8 @@ async function copy(text, what = "Copied") {
   catch (_) { const ta = Object.assign(document.createElement("textarea"), { value: text }); document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(what); }
 }
 const ACCOUNT_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The same rule the finished page uses, so an address that looks fine here can't fail at publish
+const EMAIL_RE = /^[A-Za-z0-9._+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 // Titles may carry names and file names: angle brackets are always escaped ("extra" is trusted markup)
 const status = (kind, title, items = [], extra = "") => `<div class="status ${kind}"><b>${String(title).replace(/</g, "&lt;").replace(/>/g, "&gt;")}</b>${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}${extra}</div>`;
 // A red asterisk marks what's needed to continue; screen readers hear "required" instead
@@ -137,12 +152,12 @@ const planReady = () => !!(S.plan && S.plan.approved);
 const writingDone = () => planReady() && !writingMissing(S).length;
 // People whose addresses can't work: a malformed To or Cc, or a Cc with no To
 const badPeople = () => S.recipients.people.map((p, i) => ({ p, i })).filter(({ p }) => !p.exclude && ((p.to && !EMAIL_RE.test(p.to.trim())) || (p.cc && !EMAIL_RE.test(p.cc.trim())) || (!p.to && p.cc)));
-let lastCheck = null;
+let lastCheck = null, lastPublishOk = null;
 // The letters' checks, run on the Write step and again after a reload (they aren't saved)
 function writeCheck() {
   const { raw, ledger } = assemble(S);
   // Recipients come later, so check the letters with a stand-in recipient; send buttons are checked at publish
-  const forLetters = raw.recipients.people.some(p => p.to && !p.exclude) ? raw : { ...raw, recipients: { options: [{ id: "c1", label: "Key decision-makers", groups: ["g1"], greetings: ["Dear decision-makers,"] }],
+  const forLetters = { ...raw, recipients: { options: [{ id: "c1", label: "Key decision-makers", groups: ["g1"], greetings: ["Dear decision-makers,"] }],
     people: [{ name: "", role: "", groups: ["g1"], to: "decision-makers@example.org", to_status: "confirmed" }] } };
   lastCheck = runChecks(forLetters, ledger);
   lastCheck.sections = lastCheck.sections.filter(x => x.name !== "Send buttons");
@@ -173,7 +188,9 @@ function render() {
   renderNav();
   const st = STEPS[S.step];
   document.documentElement.style.setProperty("--step", `var(--c${S.step + 1})`);
-  $("#panel").innerHTML = VIEWS[st.key]();
+  $("#panel").innerHTML = (S.example ? `<div class="example-bar"><span>You're trying the example campaign. Some steps are already filled in.</span><button class="linkbtn" data-act="leaveExample">Start your own</button></div>` : "")
+    + (exampleBusy ? `<div class="card example-loading" role="status"><p>Reading the example reply…</p></div>` : "") + VIEWS[st.key]();
+  $("#panel").classList.toggle("example-busy", exampleBusy);
   AFTER[st.key] && AFTER[st.key]();
   const cur = document.querySelector('.steps [aria-current="step"]');
   if (cur && window.innerWidth < 860) cur.scrollIntoView({ inline: "center", block: "nearest" });
@@ -189,6 +206,7 @@ function go(i) {
   if (S.step !== from && !go.fromHistory) history.pushState({ step: S.step }, "", "#" + STEPS[S.step].key);
   if (blocked) showMissing(); else window.scrollTo({ top: 0, behavior: "smooth" });
 }
+window.addEventListener("hashchange", () => { const k = STEPS.findIndex(x => "#" + x.key === location.hash); if (k >= 0 && k !== S.step) { go.fromHistory = true; try { go(k); } finally { go.fromHistory = false; } } });
 window.addEventListener("popstate", (e) => { const st = e.state && Number.isInteger(e.state.step) ? e.state.step : 0; go.fromHistory = true; try { go(st); } finally { go.fromHistory = false; } });
 // What still needs doing on the current step: [message, selectors to try in order]
 function missingHere() {
@@ -248,28 +266,33 @@ function round({ key, title, intro, prompt, freshChat = false, resultHtml = "" }
     </section>
     <section><label class="f">Reply
       <textarea class="paste" data-paste="${key}" placeholder="Paste the whole reply here.">${esc(S.pastes[key] || "")}</textarea></label>
+      ${S.example && EXAMPLE_REPLIES[key] ? `<div class="row"><button class="btn quiet sm" data-act="exampleReply" data-key="${key}">Use the example reply</button><span class="hint">${key === "write" ? "It comes in three parts, as long replies often do. " : ""}In your own campaign, this comes from your chat.</span></div>` : ""}
       <div data-result="${key}">${resultHtml}</div>
     </section></div>`;
 }
 const PROMPTS = {}, HANDLERS = {};
+// Trying the example: its replies, in the order a chat would give them (the writing comes in parts)
+const EXAMPLE = "/examples/try/";
+const EXAMPLE_REPLIES = { plan: ["reply-1.md"], write: ["reply-2.md", "reply-2b.md", "reply-2c.md"], review: ["reply-review.md"], element: ["reply-element-2.md"] };
 
 /* ===================== Views ===================== */
 const VIEWS = {
   start() {
     const acct = S.brief.account, ok = ACCOUNT_RE.test(acct);
     return head("", "Start a campaign", "You'll need about 15–25 minutes, an email address you can check, and a free Claude or ChatGPT chat.")
+      + (!S.brief.title && !S.material.points.length ? `<div class="card try"><div><h2>Just looking?</h2><p class="hint">Walk through a made-up campaign for a community garden, with the chat replies already filled in. It takes about five minutes and nothing is published.</p></div><button class="btn quiet" data-act="tryExample">Try the example</button></div>` : "")
       + `<div class="card"><div class="grid2">
           ${field("brief.title", "Campaign name", { placeholder: "e.g. Save the Library", required: true, hint: "It's the page's headline: a few words reads best." })}
-          ${field("profile.groupName", "Your group", { placeholder: "e.g. Residents' Association", required: true })}
+          ${field("profile.groupName", "Your group", { placeholder: "e.g. Residents' Association", required: true, hint: "Who's running the campaign." })}
         </div>
         ${field("brief.inbox", "Campaign inbox", { type: "email", hint: "A copy of each letter (Bcc) comes here so you can count them. The page tells writers this.", placeholder: "name@example.org", required: true })}
         <p class="hint req-note">${REQ} Needed to continue</p></div>
         <div class="card"><h2>GitHub account</h2>
-          <p>The page lives on a free GitHub account named after the campaign. Its name is the web address.</p>
+          <p>The page lives on a free GitHub account named after the campaign, so it isn't tied to anyone's personal account and the group keeps it when people move on. Its name is the web address.</p>
           <label class="f"><span>Account name${REQ}</span><span class="prefix"><input type="text" data-bind="brief.account" value="${esc(acct)}" aria-required="true" placeholder="e.g. SaveTheLibrary" autocapitalize="off" spellcheck="false" aria-label="GitHub account name"><span>.github.io</span></span></label>
           <div id="acct-status" aria-live="polite">${acctStatus()}</div>
           <div class="row"><button class="btn" data-guide="github">Show me how to make it (5 min)</button>
-            <button class="btn quiet" data-act="checkAccount"${ok ? "" : " disabled"}>I've made it: check</button></div>
+            <button class="btn quiet" data-act="checkAccount"${ok ? "" : " disabled"}>I've made it: check on GitHub</button></div>
           <div id="acct-check" aria-live="polite">${S.brief.accountMade && S.brief.accountChecked === acct.toLowerCase() ? status("ok", `Found ${esc(acct)} on GitHub.`) : ""}</div>
         </div>`
       + nav("Next: your material", STEPS[0].done(), "Fill in the name, group and inbox, and check the account.");
@@ -302,10 +325,10 @@ const VIEWS = {
       acceptPlan(r.value); return r;
     };
     const left = sectionsLeft().length;
-    return head("", "Shape the letter", "Get a suggestion, then go through it section by section.")
+    return head("", "Shape the letter", "Get a suggestion, then go through it section by section. You can change anything before you approve it.")
       + round({ key: "plan", title: S.plan ? "Your AI's suggestion" : "Get a suggestion", prompt: planPrompt(S), resultHtml: S.plan ? status("ok", "Go through each section below. Approve it when it looks right.") : "" })
       + (S.plan ? planEditor(S.plan) : "")
-      + (S.plan && left ? nav(`Approve ${left} more section${left === 1 ? "" : "s"}`, true, "", "nextSection") : nav("Next: write every version", planReady(), "Get a suggestion and approve it to continue."));
+      + (S.plan && left ? nav(`Next section to approve (${left} left)`, true, "", "nextSection") : nav("Next: write every version", planReady(), "Get a suggestion and approve it to continue."));
   },
   write() {
     if (!planReady()) return head("", "Write and check", "Your AI writes every version of the letter. You read a few before going on.") + status("warn", "Approve the letter's shape first.") + nav();
@@ -320,9 +343,9 @@ const VIEWS = {
       HANDLERS.review = (d) => { takeFindings(d); return { problems: [] }; };
       const open = S.review.findings.filter(f => f.state === "open");
       checks = checksCard(lastCheck)
-        + `<div class="card"><h2>Read it like a recipient</h2>${(lastCheck.samples || []).length ? `<div class="letters">${lastCheck.samples.map(L => `<div class="letter"><b>${esc(L.subject)}</b>${esc(L.body)}</div>`).join("")}</div>` : ""}
+        + `<div class="card"><h2>Read it like a recipient</h2><p class="hint">Four of the letters people could send. Read them all, as the person receiving them would.</p>${(lastCheck.samples || []).length ? `<div class="letters">${lastCheck.samples.map(L => `<div class="letter"><b>${esc(L.subject)}</b>${esc(L.body)}</div>`).join("")}</div>` : ""}
             <label class="pick"><input type="checkbox" data-bind="review.readThrough" ${S.review.readThrough ? "checked" : ""}> I've read these letters and I'm happy to put my group's name behind them</label></div>
-          <details class="card"${S.review.pasted ? " open" : ""}><summary><h2>Get a second opinion</h2><span class="hint">Recommended</span></summary>
+          <details class="card"${S.review.pasted ? " open" : ""}><summary><h2>Get a second opinion</h2><span class="hint">Recommended: another chat checks the letters</span></summary>
             <div class="stack" style="margin-top:14px">
               <p class="hint">A fresh AI that hasn't seen the drafting checks every sentence against your facts and suggests fixes you can accept or ignore.</p>
               <div id="builtin-ai"></div>
@@ -350,16 +373,16 @@ const VIEWS = {
           ${gi ? `<button class="linkbtn" data-act="removeGroup" data-i="${gi}">Remove list</button>` : ""}</div>
         ${ppl.length ? `<div class="person-cols" aria-hidden="true"><span>Title</span><span>Name</span><span>Role</span></div>` : ""}
         ${ppl.map(({ p, i }) => personCard(p, i, gi)).join("") || `<p class="hint empty">Nobody in this list yet.</p>`}
-        <div class="row"><button class="btn quiet sm" data-act="addPerson" data-g="${g.id}">Add a person</button><button class="btn quiet sm" data-act="showImport" data-g="${g.id}">Paste a list</button></div>
-        <div class="import" data-import="${g.id}" hidden><textarea aria-label="People to add, one per line" placeholder="One per line, or paste from a spreadsheet:&#10;Dr Sam Lee, Chair, chair@example.org, sam.lee@example.org"></textarea>
-          <div class="row"><button class="btn sm" data-act="importPeople" data-g="${g.id}">Add these</button><label class="btn quiet sm">Upload CSV<input type="file" data-csv="${g.id}" accept=".csv,.tsv,.txt" hidden></label></div></div>
+        <div class="row"><button class="btn quiet sm" data-act="addPerson" data-g="${esc(g.id)}">Add a person</button><button class="btn quiet sm" data-act="showImport" data-g="${esc(g.id)}">Paste a list</button></div>
+        <div class="import" data-import="${esc(g.id)}" hidden><textarea aria-label="People to add, one per line" placeholder="One per line, or paste from a spreadsheet:&#10;Dr Sam Lee, Chair, chair@example.org, sam.lee@example.org"></textarea>
+          <div class="row"><button class="btn sm" data-act="importPeople" data-g="${esc(g.id)}">Add these</button><label class="btn quiet sm">Upload CSV<input type="file" data-csv="${esc(g.id)}" accept=".csv,.tsv,.txt" hidden></label></div></div>
       </section>`;
     }).join("");
     const found = (S.material.emails || []).filter(e => !R.people.some(p => p.to === e || p.cc === e));
     const ch = choices[sel], inChoice = ch ? R.people.filter(p => p.to && !p.exclude && ch.groups.includes(p.groups[0])) : [];
     const greet = ch ? greetingsFor(R.groups.filter(g => ch.groups.includes(g.id)), c.org)[0] : "";
     const unchecked = R.people.filter(p => (p.to && p.to_status !== "confirmed") || (p.cc && p.cc_status !== "confirmed")).length;
-    return head("", "Recipients", "Put the office or shared inbox in To and the person themselves in Cc, so letters reach someone even when they're away.")
+    return head("", "Recipients", "Where someone has an office or shared address, put that in To and their own address in Cc, so letters are read even when they're away. Mark an address as checked once you've seen it on an official page.")
       + `<div class="split">
           <div class="stack">
             ${lists}
@@ -368,7 +391,7 @@ const VIEWS = {
             <div class="card"><h2>What writers can choose</h2>
               <p class="hint">${custom ? "Each choice sends to the lists ticked under it." : "Each list adds to the one before. Set your own choices to mix lists differently."} The first choice is picked when the page opens.</p>
               ${custom ? R.choices.map((cc, i) => `<div class="choice-edit"><div class="row"><input type="text" data-bind="recipients.choices.${i}.label" value="${esc(cc.label)}" placeholder="What writers see" style="flex:1;min-width:200px"><button class="linkbtn" data-act="removeChoice" data-i="${i}">Remove</button></div>
-                <div class="row">${R.groups.map(g => `<label class="hint tick"><input type="checkbox" data-choice="${i}" value="${g.id}" ${cc.groups.includes(g.id) ? "checked" : ""}> ${esc(g.label || "(unnamed list)")}</label>`).join("")}</div></div>`).join("") : ""}
+                <div class="row">${R.groups.map(g => `<label class="hint tick"><input type="checkbox" data-choice="${i}" value="${esc(g.id)}" ${cc.groups.includes(g.id) ? "checked" : ""}> ${esc(g.label || "(unnamed list)")}</label>`).join("")}</div></div>`).join("") : ""}
               <div class="row">${custom ? ((R.choices.length < 4) ? `<button class="btn quiet sm" data-act="addChoice">Add a choice</button>` : "") + `<button class="btn quiet sm" data-act="resetChoices">Back to automatic</button>` : `<button class="btn quiet sm" data-act="customChoices">Set my own choices</button>`}</div></div>
           </div>
           <aside class="preview-side" aria-label="Live preview">
@@ -390,6 +413,7 @@ const VIEWS = {
   publish() {
     const D = S.design, { raw, ledger } = assemble(S), T = themeOf(raw), band = raw.colors.band;
     const res = runChecks(raw, ledger, { seeds: 60 });
+    lastPublishOk = res.ok;
     const contrast = contrastRatio(band, "#ffffff");
     const token = sessionStorage.getItem("gh_token");
     const url = pagesUrl(S.brief.account);
@@ -471,7 +495,7 @@ function personCard(p, i, gi) {
       <input type="text" data-bind="recipients.people.${i}.role" value="${esc(p.role)}" placeholder="Role" aria-label="Role"></div>
     <div class="person-addr"><b>To${REQ}</b><input type="email" aria-required="true" data-bind="recipients.people.${i}.to" value="${esc(p.to)}"${(p.to && !EMAIL_RE.test(p.to.trim())) || (!p.to && p.cc) ? ' aria-invalid="true"' : ""} placeholder="name@example.org" aria-label="To address">${p.to ? stat("to") : ""}</div>
     <div class="person-addr"><b>Cc</b><input type="email" data-bind="recipients.people.${i}.cc" value="${esc(p.cc)}"${p.cc && !EMAIL_RE.test(p.cc.trim()) ? ' aria-invalid="true"' : ""} placeholder="their own email (optional)" aria-label="Cc address">${p.cc ? stat("cc") : ""}</div>
-    <div class="row person-tools">${R.groups.length > 1 ? `<label class="hint">Move to <select data-group="${i}">${R.groups.map(g => `<option value="${g.id}"${p.groups[0] === g.id ? " selected" : ""}>${esc(g.label || "(unnamed list)")}</option>`).join("")}</select></label>` : ""}
+    <div class="row person-tools">${R.groups.length > 1 ? `<label class="hint">Move to <select data-group="${i}">${R.groups.map(g => `<option value="${esc(g.id)}"${p.groups[0] === g.id ? " selected" : ""}>${esc(g.label || "(unnamed list)")}</option>`).join("")}</select></label>` : ""}
       <button class="linkbtn" data-remove="recipients.people.${i}">Remove</button></div></div>`;
 }
 
@@ -506,7 +530,7 @@ function planEditor(P) {
         ${every ? `<label class="hint tick"><input type="checkbox" data-bind="${path}.every" ${x.every ? "checked" : ""}> In every letter (otherwise about half)</label>` : ""}</div></div>`;
   const kept = (a) => (a || []).filter(x => x.keep !== false && (x.label || x.text));
 
-  const who = `<div class="grid2">${["person|One writer is a…|e.g. member", "people|Several are…|e.g. members", "writer|A writer describes themselves as…|e.g. a member of the community", "decider|The letters ask…|e.g. the board", "org|The organisation's short name|e.g. the Council"].map(x => { const [k, l, ph] = x.split("|"); const need = k === "people" || k === "decider"; return `<label class="f"><span>${l}${need ? REQ : ""}</span><input type="text" data-bind="plan.context.${k}" value="${esc(c[k] || "")}"${need ? ' aria-required="true"' : ""} placeholder="${ph}"></label>`; }).join("")}</div>
+  const who = `<div class="grid2">${["person|One writer is a…|e.g. member", "people|Several are…|e.g. members", "writer|In a letter, a writer says they are…|e.g. a member of the community", "decider|The letters ask…|e.g. the board", "org|What letters call the organisation|e.g. the Council"].map(x => { const [k, l, ph] = x.split("|"); const need = k === "people" || k === "decider"; return `<label class="f"><span>${l}${need ? REQ : ""}</span><input type="text" data-bind="plan.context.${k}" value="${esc(c[k] || "")}"${need ? ' aria-required="true"' : ""} placeholder="${ph}"></label>`; }).join("")}</div>
       <label class="pick" style="padding:10px 12px"><input type="checkbox" data-bind="plan.context.decided" ${c.decided ? "checked" : ""}> The decision has already been made (letters ask for it to be reversed)</label>
       <p class="sample">"I am ${esc(c.writer || "…")}." · "I ask ${esc(c.decider || "…")} to:"</p>
       ${field("brief.intro", "One-line intro under the headline", { area: true })}`;
@@ -634,7 +658,7 @@ function checksCard(res) {
     return `<div class="status bad"><b>${esc(sec.name)}: ${esc(sec.detail)}</b><div class="fixes">
       ${groups.ai.length ? `<div class="fix"><p>Some wording is missing or incomplete:</p><ul>${groups.ai.slice(0, 6).map(t => `<li>${esc(friendly(t))}</li>`).join("")}</ul>${fixRow([aiBtn(groups.ai.map(friendly))])}</div>` : ""}
       ${groups.recipients.length ? `<div class="fix"><ul>${groups.recipients.slice(0, 6).map(t => `<li>${esc(friendly(t))}</li>`).join("")}</ul>${fixRow([goBtn("people", "Go to Recipients")])}</div>` : ""}
-      ${groups.design.length ? `<div class="fix"><ul>${groups.design.map(t => `<li>${esc(t)}</li>`).join("")}</ul>${fixRow([goBtn("look", "Go to Design")])}</div>` : ""}
+      ${groups.design.length ? `<div class="fix"><ul>${groups.design.map(t => `<li>${esc(t)}</li>`).join("")}</ul>${fixRow([goBtn("publish", "Go to Design")])}</div>` : ""}
       ${groups.other.length ? `<div class="fix"><ul>${groups.other.slice(0, 6).map(t => `<li>${esc(friendly(t))}</li>`).join("")}</ul>${fixRow([goBtn("plan", "Go to Set it up")])}</div>` : ""}
     </div></div>`;
   }).join("");
@@ -685,16 +709,25 @@ const AFTER = {
       while ((card.scrollWidth > card.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1) && size > 10) { size -= 1; el.style.fontSize = size + "px"; }
     });
     fit(); document.fonts && document.fonts.ready.then(fit);
+    if (S.example) { const a = $("#gh-area"); if (a) a.innerHTML = `<p>This is the example, so publishing is switched off. You can still <button class="linkbtn" data-act="download">download the page</button> to look at it.</p><div class="row"><button class="btn" data-act="leaveExample">Start your own campaign</button></div>`; return; }
     const token = sessionStorage.getItem("gh_token");
     if (!token) {
-      try { const c = await (await fetch("/api/config")).json(); if (!c.githubSignIn) $("#gh-area").innerHTML = `<div class="row"><button class="btn" data-act="download">Download the page</button><button class="btn quiet sm" data-guide="upload">How to upload it</button></div><p class="hint">Upload the files to the campaign's GitHub account and the page goes live at its address.</p>`; } catch (_) {}
+      try { const c = await (await fetch("/api/config")).json(); if (!c.githubSignIn && !S._ghOff) { S._ghOff = true; if (S.published) { const y = scrollY; render(); scrollTo(0, y); return; } }
+      if (!c.githubSignIn) $("#gh-area").innerHTML = `<div class="row"><button class="btn" data-act="download"${(lastPublishOk === false) ? " disabled" : ""}>Download the page</button><button class="btn quiet sm" data-guide="upload">How to upload it</button></div><p class="hint">Upload the files to the campaign's GitHub account and the page goes live at its address.</p>`; } catch (_) {}
       return;
     }
     try {
       const login = await whoAmI(token);
       const match = login.toLowerCase() === S.brief.account.toLowerCase();
-      $("#gh-area").innerHTML = (match ? status("ok", `Signed in as ${login}.`) : status("warn", `You're signed in as ${login}, not ${S.brief.account}.`, [], `<p>Publishing now would put the page at ${esc(pagesUrl(login))}. Sign out of GitHub in this browser, then sign in again as ${esc(S.brief.account)}.</p>`))
-        + `<div class="row"><button class="btn" data-act="publish"${match ? "" : " disabled"}>${S.published ? "Publish the changes to" : "Publish to"} ${esc(pagesUrl(login))}</button><a class="btn quiet sm" href="/api/auth/start">Use a different account</a></div>`;
+      if (!match) {
+        // A sign-in for the wrong account (often someone's personal one) is no use here: cancel it straight away
+        await signOutGitHub();
+        $("#gh-area").innerHTML = status("warn", `That was ${esc(login)}, not ${esc(S.brief.account)}.`, [], `<p>The builder didn't keep that sign-in. Sign in again and pick ${esc(S.brief.account)}. If GitHub doesn't offer it, sign out on github.com first.</p>`)
+          + `<a class="btn" href="/api/auth/start">Sign in as ${esc(S.brief.account)}</a>`;
+        return;
+      }
+      $("#gh-area").innerHTML = status("ok", `Signed in as ${esc(login)}.`)
+        + `<div class="row"><button class="btn" data-act="publish">${S.published ? "Publish the changes to" : "Publish to"} ${esc(pagesUrl(login))}</button><button class="btn quiet sm" data-act="signOut">Sign out</button></div>`;
     } catch (e) {
       if (e.expired) sessionStorage.removeItem("gh_token");
       const area = $("#gh-area");
@@ -716,9 +749,10 @@ function liveCard() {
   const changed = liveChanged();
   const how = P.via === "download"
     ? `<div class="row"><button class="btn" data-act="download">Download the updated page</button><button class="btn quiet sm" data-act="markLive">I've uploaded it</button></div><p class="hint">Upload it the same way as before; it replaces the old page.</p>`
+    : S._ghOff ? `<div class="row"><button class="btn" data-act="download">Download the updated page</button></div><p class="hint">Upload it to the campaign's GitHub account the same way as before; it replaces the old page.</p>`
     : `<p class="hint">Use "Publish the changes" below. The address stays the same, and anyone who has the link sees the new version.</p>`;
   return `<div class="card live"><h2>Your live page</h2>
-    <p><a href="${esc(P.url)}" target="_blank" rel="noopener">${esc(P.url)}</a> · published ${esc(when)}</p>
+    <p><a href="${/^https:\/\//.test(P.url) ? esc(P.url) : "#"}" target="_blank" rel="noopener">${esc(P.url)}</a> · published ${esc(when)}</p>
     ${changed ? status("warn", "You've made changes since. The live page doesn't show them yet.", [], how) : status("ok", "The live page is up to date.", [], `<p class="hint">Change anything in any step and come back here to update it.</p>`)}</div>`;
 }
 
@@ -746,7 +780,7 @@ const fitSize = (max, room) => Math.max(11, Math.min(max, Math.floor(room / Math
 
 // One-click starting points for the design step
 const LOOKS = [
-  { name: "Protest poster", palette: "Signal red", font: "poster", band: "solid", corners: "square" },
+  { name: "Protest poster", palette: "Signal red", font: "poster", band: "solid", corners: "square", upper: true },
   { name: "Formal submission", palette: "Ink", font: "editorial", band: "paper", corners: "square" },
   { name: "Friendly neighbours", palette: "Teal", font: "friendly", band: "solid", corners: "round" },
   { name: "Loud and clear", palette: "Cobalt", font: "heavy", band: "solid", corners: "square" },
@@ -763,7 +797,7 @@ function visualCard() {
       ${field("design.visualIdea", "Describe it", { area: true, placeholder: "e.g. a row of boxes, one for each week, with the affected ones highlighted" })}
       <div class="row idea-chips">${ideas.map(t => `<button class="chip-btn" data-act="visualIdea" data-text="${esc(t)}">${esc(t)}</button>`).join("")}</div>
       ${how(" and it appears in the preview")}
-      <div class="row"><button class="btn" data-act="copyVisual">Copy prompt</button></div>
+      <div class="row"><button class="btn" data-act="copyVisual">Copy prompt</button>${S.example ? `<button class="btn quiet sm" data-act="exampleReply" data-key="element">Use the example reply</button>` : ""}</div>
       <label class="f">Reply<textarea id="visualReply" class="paste" placeholder="Paste the whole reply here."></textarea></label>
       <div id="visual-msg" aria-live="polite"></div></div></details>`;
   return `<div class="card" id="visual-card"><h2>Your own element</h2>
@@ -804,6 +838,8 @@ function onBind(el) {
   if (p === "brief.account") { v = v.trim(); S.brief.accountMade = false; }
   setPath(S, p, v);
   if (/^(plan|facts|gen|design\.visual)/.test(p)) lastCheck = null;
+  const addr = p.match(/^recipients\.people\.(\d+)\.(to|cc)$/);
+  if (addr) { const person = S.recipients.people[Number(addr[1])]; if (person[addr[2] + "_status"] === "confirmed") { person[addr[2] + "_status"] = "guessed"; const b = document.querySelector(`[data-status="${addr[1]}.${addr[2]}"]`); if (b) { b.classList.remove("on"); b.dataset.v = "confirmed"; b.setAttribute("aria-pressed", "false"); b.textContent = "Mark as checked"; } } }
   // Keep ids in step with labels until the wording has been written
   const m = p.match(/^plan\.(options|extra)\.(\d+)\.label$/);
   if (m && !S.gen.frame && !Object.keys(S.gen.args).length) {
@@ -859,13 +895,15 @@ function refreshNext() {
   renderNav();
 }
 
-let pasteTimer;
+const pasteTimers = {};   // one per paste box, so pasting into a second box doesn't cancel the first
 function onPaste(el) {
   const key = el.dataset.paste;
-  S.pastes[key] = el.value; save();
-  clearTimeout(pasteTimer);
-  pasteTimer = setTimeout(() => {
+  // A huge paste is still read (and refused with a message), but not saved: it would fill the browser's storage
+  S.pastes[key] = el.value.length > 300000 ? "" : el.value; save();
+  clearTimeout(pasteTimers[key]);
+  pasteTimers[key] = setTimeout(() => {
     const out = $(`[data-result="${key}"]`);
+    if (!out || !el.isConnected) return;
     if (!el.value.trim()) { out.innerHTML = ""; return; }
     const r = readReply(el.value);
     if (r.error) { out.innerHTML = status("bad", r.error, [], `<div class="row" style="margin-top:8px"><button class="btn sm" data-copy-fix="${key}" data-problems="${esc(JSON.stringify([r.error + (r.detail ? " (" + r.detail + ")" : "")]))}">Copy a fix-up message</button><span class="hint">Paste it into the same chat, then paste the new reply here.</span></div>`); return; }
@@ -876,14 +914,16 @@ function onPaste(el) {
       out.innerHTML = status("bad", looks ? `This looks like the reply to ${NAMES[looks]}, not this one.` : "That doesn't look like a reply to this prompt.", [], `<p>Nothing was changed. Copy this step's prompt into ${key === "review" ? "a new" : "the same"} chat, then paste the whole reply here.</p>`);
       return;
     }
-    const res = HANDLERS[key](r.data);
+    let res;
+    try { res = HANDLERS[key](r.data); }
+    catch (_) { out.innerHTML = status("bad", "Part of that reply is in an unexpected shape, so it couldn't be read.", [], `<p>Nothing was changed. Copy the prompt into the same chat again and paste the whole new reply here.</p>`); return; }
     if (res.problems.length) { out.innerHTML = status("bad", "Nearly. The reply has some gaps:", res.problems.slice(0, 10), `<div class="row" style="margin-top:8px"><button class="btn sm" data-copy-fix="${key}" data-problems="${esc(JSON.stringify(res.problems))}">Copy a fix-up message</button><span class="hint">Paste it into the same chat, then paste the new reply here.</span></div>`); return; }
     if (res.confirm) { out.innerHTML = status("warn", "Use this new suggestion?", [], `<p>It replaces your approved set-up and any letters already written.</p><div class="row"><button class="btn sm" data-act="replacePlan">Replace it</button><button class="btn quiet sm" data-act="keepPlan">Keep what I have</button></div>`); return; }
     if (key === "write") {
       // Each reply (or continuation) is merged in; clear the box ready for the next one
       S.pastes.write = ""; save(); render();
       const missing = res.missing || [];
-      if (missing.length) openContinue(); else toast("All written");
+      if (missing.length) { if (!S.example) openContinue(); } else toast("All written");
       return;
     }
     save(); render();
@@ -908,14 +948,25 @@ async function addMaterial(name, text) {
   toast(`Read ${name}`);
 }
 
+// Forget the GitHub sign-in in this tab and ask GitHub to cancel it
+async function signOutGitHub() {
+  const token = sessionStorage.getItem("gh_token");
+  sessionStorage.removeItem("gh_token");
+  if (token) try { await fetch("/api/auth/signout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) }); } catch (_) {}
+}
+// Clearing the campaign returns to Start, with the address bar to match
+function restart(profile) { S = fresh(); S.profile = profile; render(); history.replaceState({ step: 0 }, "", location.pathname + "#" + STEPS[0].key); window.scrollTo({ top: 0 }); }
 const ACTIONS = {
+  _publishLog: [],
   async checkAccount() {
     const a = S.brief.account.trim(), out = $("#acct-check");
+    if (S.example) { out.innerHTML = status("ok", "In the example, the account is pretend, so there's nothing to check."); return; }
     out.innerHTML = `<p class="hint">Checking GitHub…</p>`;
     try {
       const r = await fetch("https://api.github.com/users/" + encodeURIComponent(a), { headers: { accept: "application/vnd.github+json" } });
       if (r.status === 404) { S.brief.accountMade = false; out.innerHTML = status("bad", `GitHub has no account called ${esc(a)} yet.`, [], "<p>Finish creating it (the guide shows how), check the spelling, then try again. New accounts can take a minute to appear.</p>"); }
-      else if (r.ok) { const u = await r.json(); S.brief.accountMade = true; S.brief.accountChecked = u.login.toLowerCase(); S.brief.account = u.login; out.innerHTML = status("ok", `Found ${esc(u.login)} on GitHub.`); }
+      else if (r.ok) { const u = await r.json(); if (S.brief.account.trim().toLowerCase() !== a.toLowerCase()) return;   // the name changed while checking
+        S.brief.accountMade = true; S.brief.accountChecked = u.login.toLowerCase(); S.brief.account = u.login; out.innerHTML = status("ok", `Found ${esc(u.login)} on GitHub.`); }
       else if (r.status === 403 || r.status === 429) { out.innerHTML = status("warn", "GitHub is limiting checks from this network right now. Wait a few minutes and try again."); return; }
       else throw new Error(String(r.status));
     } catch (_) { out.innerHTML = status("warn", "Couldn't reach GitHub to check. Are you online?"); return; }
@@ -932,7 +983,7 @@ const ACTIONS = {
   removeGroup(el) {
     const g = S.recipients.groups, [gone] = g.splice(Number(el.dataset.i), 1);
     S.recipients.people.forEach(p => { if (p.groups[0] === gone.id) p.groups = [g[0].id]; });
-    (S.recipients.choices || []).forEach(c => { c.groups = c.groups.filter(x => x !== gone.id); });
+    S.recipients.choices = (S.recipients.choices || []).map(c => ({ ...c, groups: c.groups.filter(id => id !== gone.id) })).filter(c => c.groups.length);
     render();
   },
   customChoices() { S.recipients.choices = recipientChoices(S.recipients).map(c => ({ label: c.label, groups: [...c.groups] })); render(); },
@@ -1002,7 +1053,7 @@ const ACTIONS = {
   },
   phone() { $("#pf").classList.add("phone"); },
   darkPreview(el) { S._pvDark = !S._pvDark; el.textContent = S._pvDark ? "Light" : "Dark"; el.setAttribute("aria-pressed", S._pvDark); refreshDesign(); },
-  look(el) { const L = LOOKS[Number(el.dataset.i)]; Object.assign(S.design, { palette: L.palette, custom: "", font: L.font, band: L.band, corners: L.corners, uppercase: "auto" }); save(); const y = scrollY; render(); scrollTo(0, y); },
+  look(el) { const L = LOOKS[Number(el.dataset.i)]; Object.assign(S.design, { palette: L.palette, custom: "", font: L.font, band: L.band, corners: L.corners, uppercase: L.upper ? "upper" : "as" }); save(); const y = scrollY; render(); scrollTo(0, y); },
   desktop() { $("#pf").classList.remove("phone"); },
   async builtinReview() {
     const log = $("#builtin-log"); log.innerHTML = `<p class="hint">Starting the browser's AI…</p>`;
@@ -1049,8 +1100,8 @@ const ACTIONS = {
     const hashAtUpload = pageHash();   // what's going up now, before any edits made while GitHub builds
     try {
       const img = await drawPreview(raw);
-      const out = await publishToGitHub(token, { html: res.html, image: img, title: raw.title }, say, ({ hasPage, theirs }) =>
-        (S.published && !theirs.length) || confirm(theirs.length ? `This account's site already has other files (${theirs.slice(0, 4).join(", ")}${theirs.length > 4 ? "…" : ""}). Publishing puts this campaign's page in its place, and may stop the old site working. Go ahead?` : "There's already a page on this account. Replace it with this campaign?"));
+      const out = await publishToGitHub(token, { html: res.html, image: img, title: raw.title }, say, ({ hasPage, theirs, url }) =>
+        (S.published && S.published.url === url && !theirs.length) || confirm(theirs.length ? `This account's site already has other files (${theirs.slice(0, 4).join(", ")}${theirs.length > 4 ? "…" : ""}). Publishing puts this campaign's page in its place, and may stop the old site working. Go ahead?` : "There's already a page on this account. Replace it with this campaign?"));
       say("GitHub is building the page. This usually takes a minute or two…");
       const live = await waitUntilLive(token, out.login, out.repo, () => {}, out.at);
       if (S === mine) { S.published = { url: out.url, at: new Date().toISOString(), hash: hashAtUpload, via: "github" }; save(); renderNav(); }
@@ -1081,8 +1132,50 @@ const ACTIONS = {
     copy(V ? designPrompt(S, D.visualIdea, V.src || V, D.visualChange) : designPrompt(S, D.visualIdea), "Prompt copied");
   },
   retryGitHub() { AFTER.publish(); },
+  async signOut() { await signOutGitHub(); const y = scrollY; render(); scrollTo(0, y); toast("Signed out of GitHub"); },
   removeVisual() { S.design.visual = null; save(); const y = scrollY; render(); scrollTo(0, y); },
-  reset() { if (confirm("Start again? This clears this campaign from this browser. Download a backup first if you might want it.")) { const profile = S.profile; S = fresh(); S.profile = profile; render(); } },
+  async tryExample() {
+    if (exampleLoading) return;
+    if ((S.brief.title || S.material.points.length) && !confirm("Replace what's in this browser with the example campaign? Download a backup first if you want to keep it.")) return;
+    // Built on a fresh state; the group's own campaign comes back if anything fails to load
+    const before = S, profile = S.profile;
+    S = fresh(); S.profile = { ...profile, groupName: "Ashgrove Community Garden" };
+    S.example = true;
+    Object.assign(S.brief, { title: "Keep Ashgrove Growing", inbox: "garden@example.org", account: "KeepAshgroveGrowing", accountMade: true, accountChecked: "keepashgrovegrowing" });
+    toast("Loading the example…");
+    exampleLoading = true;
+    try {
+      const get = async (f) => { const r = await fetch(EXAMPLE + f); if (!r.ok) throw new Error(f); return r.text(); };
+      const texts = await Promise.all(["letter-from-association.txt", "members-meeting.md", "recipients.csv"].map(get));
+      await addMaterial("letter-from-association.txt", await fileToText(new File([texts[0]], "letter-from-association.txt", { type: "text/plain" })));
+      await addMaterial("members-meeting.md", await fileToText(new File([texts[1]], "members-meeting.md", { type: "text/plain" })));
+      S.recipients.people.push(...parseRecipients(texts[2], S.recipients.groups));
+    } catch (_) { S = before; save(); render(); toast("The example couldn't be loaded. Check your connection and try again."); return; }
+    finally { exampleLoading = false; }
+    go(1);
+  },
+  leaveExample() {
+    if (!confirm("Leave the example and start your own campaign? The example is cleared from this browser.")) return;
+    restart({ ...S.profile, groupName: "" });
+  },
+  async exampleReply(el) {
+    if (exampleBusy) return;
+    const key = el.dataset.key;
+    exampleBusy = key !== "element"; el.disabled = true;
+    if (exampleBusy) { const y = scrollY; render(); scrollTo(0, y); }
+    try {
+      for (const f of EXAMPLE_REPLIES[key]) {
+        const r = await fetch(EXAMPLE + f); if (!r.ok) throw new Error(f);
+        const text = await r.text();
+        const area = key === "element" ? $("#visualReply") : document.querySelector(`[data-paste="${key}"]`);
+        if (!area) break;
+        area.value = text; area.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise(r => setTimeout(r, 900));
+      }
+    } catch (_) { toast("The example reply couldn't be loaded. Check your connection and try again."); }
+    finally { const was = exampleBusy; exampleBusy = false; if (was) render(); document.querySelectorAll('[data-act="exampleReply"]').forEach(b => { b.disabled = false; }); }
+  },
+  reset() { if (confirm("Start again? This clears this campaign from this browser. Download a backup first if you might want it.")) restart(S.profile); },
 };
 
 document.addEventListener("input", (e) => {
@@ -1118,7 +1211,12 @@ document.addEventListener("change", (e) => {
 document.addEventListener("focusout", (e) => {
   const t = e.target;
   if (t.dataset && t.dataset.edit) { const pt = getPath(S, t.dataset.edit.replace(/\.text$/, "")); if (pt && !pt.orig) pt.orig = pt.text; setPath(S, t.dataset.edit, t.textContent.trim()); save(); }
-  if (t.dataset && t.dataset.bind && /people\.\d+\.(to|cc)$/.test(t.dataset.bind)) { const y = scrollY; render(); scrollTo(0, y); }
+  if (t.dataset && t.dataset.bind && /people\.\d+\.(to|cc)$/.test(t.dataset.bind)) {
+    const [, i, k] = t.dataset.bind.match(/people\.(\d+)\.(to|cc)$/), p = S.recipients.people[Number(i)];
+    const bad = k === "to" ? (p.to && !EMAIL_RE.test(p.to.trim())) || (!p.to && p.cc) : p.cc && !EMAIL_RE.test(p.cc.trim());
+    bad ? t.setAttribute("aria-invalid", "true") : t.removeAttribute("aria-invalid");
+    refreshNext();
+  }
   if (t.dataset && t.dataset.fieldopts !== undefined) render();
 });
 document.addEventListener("click", (e) => {
@@ -1196,12 +1294,22 @@ function openGuide(name) {
 /* ===================== Start ===================== */
 (function init() {
   const h = new URLSearchParams(location.hash.slice(1));
-  if (h.get("gh_token") && sessionStorage.getItem("auth_pending")) { sessionStorage.setItem("gh_token", h.get("gh_token")); S.step = stepOf("publish"); }
+  // Back from signing in: the sign-in page left the token in this tab and asked to land on publishing
+  if (sessionStorage.getItem("gh_fresh")) { sessionStorage.removeItem("gh_fresh"); if (STEPS.slice(0, stepOf("publish")).every(st => st.done())) S.step = stepOf("publish"); }
   sessionStorage.removeItem("auth_pending");
-  if (h.get("auth_error")) { S.step = stepOf("publish"); setTimeout(() => toast(h.get("auth_error")), 300); }
-  if (h.has("gh_token") || h.has("auth_error")) history.replaceState(null, "", location.pathname);
+  // Sign-in errors arrive as codes, so a crafted link can't put its own words on screen
+  const AUTH_ERRORS = { setup: "GitHub sign-in isn't set up on this builder yet. Use Download instead.", cancelled: "GitHub sign-in was cancelled.", expired: "Sign-in expired. Please try again.", unreachable: "Couldn't reach GitHub. Please try again.", rejected: "GitHub didn't accept the sign-in. Please try again." };
+  if (h.get("auth_error")) {
+    if (STEPS.slice(0, stepOf("publish")).every(st => st.done())) S.step = stepOf("publish");
+    const msg = Object.hasOwn(AUTH_ERRORS, h.get("auth_error")) ? AUTH_ERRORS[h.get("auth_error")] : "Sign-in didn't work. Please try again.";
+    setTimeout(() => toast(msg), 300);
+  }
+  if (h.has("auth_error")) history.replaceState(null, "", location.pathname);
+  const wantsExample = new URLSearchParams(location.search).has("try");
   history.replaceState({ step: S.step }, "", location.pathname + "#" + STEPS[S.step].key);
   render();
+  // "Try the example" links from the landing page open straight into it
+  if (wantsExample && !S.example) ACTIONS.tryExample();
   // Another tab changed the campaign: take its version rather than overwrite it later
   window.addEventListener("storage", (e) => {
     if (e.key !== KEY || !e.newValue) return;

@@ -196,7 +196,7 @@ export function keyPhrases(text, max = 12) {
 
 export function specifics(text) {
   const dates = text.match(/\b(\d{1,2}(st|nd|rd|th)?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*(\s+\d{4})?|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}\b(?!\d)(,\s*\d{4})?|(Semester|Trimester|Term)\s+\d,?\s+\d{4}|\b20\d{2}\b)/g) || [];
-  const emails = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
+  const emails = text.match(/[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
   return { dates: [...new Set(dates)].slice(0, 12), emails: [...new Set(emails.map(e => e.toLowerCase()))].slice(0, 20) };
 }
 

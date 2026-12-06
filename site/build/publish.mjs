@@ -114,24 +114,27 @@ export async function publishToGitHub(token, { html, image, title }, progress = 
   } else if (!r.ok) throw new Error("Couldn't reach the site on GitHub: " + ((r.data && r.data.message) || r.status));
   const branch = (r.data && r.data.default_branch) || "main";
   // Anything already there that this builder didn't put there needs a yes first
-  const root = await gh(token, `/repos/${login}/${repo}/contents/?ref=${branch}`);
+  const ref = encodeURIComponent(branch);
+  const root = await gh(token, `/repos/${login}/${repo}/contents/?ref=${ref}`);
+  // Not knowing what's there is not the same as nothing being there
+  if (!root.ok && root.status !== 404) throw new Error("Couldn't check what's already on the site: " + ((root.data && root.data.message) || root.status) + ". Try again in a minute.");
   const OURS = new Set(["index.html", "og-image.png", ".nojekyll", "README.md"]);
   const theirs = Array.isArray(root.data) ? root.data.map(f => f.name).filter(n => !OURS.has(n)) : [];
   const hasPage = Array.isArray(root.data) && root.data.some(f => f.name === "index.html");
-  if ((hasPage || theirs.length) && !confirmReplace({ hasPage, theirs })) throw new Error("Not published: the existing site was left as it is.");
+  if ((hasPage || theirs.length) && !confirmReplace({ hasPage, theirs, url })) throw new Error("Not published: the existing site was left as it is.");
   const pagesNow = await gh(token, `/repos/${login}/${repo}/pages`);
   const src = pagesNow.ok && pagesNow.data && pagesNow.data.source;
   if (src && (src.branch !== branch || (src.path || "/") !== "/")) throw new Error(`This account's site is published from "${src.branch}${src.path || ""}", not from its main branch. Change it in the repository's Settings → Pages to "${branch}" and "/ (root)", then publish again.`);
   const files = [["index.html", html], ["og-image.png", image], [".nojekyll", ""]];
   for (const [path, data] of files) {
     progress(`Uploading ${path}`);
-    const cur = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${branch}`);
+    const cur = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${ref}`);
     const body = { message: `Update ${path}`, content: await b64(data), branch, ...(cur.ok && cur.data && cur.data.sha ? { sha: cur.data.sha } : {}) };
     let put = await gh(token, `/repos/${login}/${repo}/contents/${path}`, { method: "PUT", body: JSON.stringify(body) });
     // A brand-new repository can take a moment to be ready; a clash means someone else changed it: re-read and retry
     for (let k = 0; k < 3 && (put.status === 409 || put.status === 404 || put.status === 422); k++) {
       await new Promise(res => setTimeout(res, 1500 * (k + 1)));
-      const again = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${branch}`);
+      const again = await gh(token, `/repos/${login}/${repo}/contents/${path}?ref=${ref}`);
       put = await gh(token, `/repos/${login}/${repo}/contents/${path}`, { method: "PUT", body: JSON.stringify({ ...body, ...(again.ok && again.data && again.data.sha ? { sha: again.data.sha } : {}) }) });
     }
     if (!put.ok) throw new Error(`Couldn't upload ${path}: ${(put.data && put.data.message) || put.status}`);
@@ -151,7 +154,7 @@ export async function waitUntilLive(token, login, repo, onTick = () => {}, since
   for (let i = 0; i < 60; i++) {
     const r = await gh(token, `/repos/${login}/${repo}/pages/builds/latest`);
     const st = r.data && r.data.status;
-    const fresh = !since || (r.data && Date.parse(r.data.created_at || r.data.updated_at || 0) >= since - 5000);
+    const fresh = !since || (r.data && Date.parse(r.data.created_at || r.data.updated_at || 0) >= since - 120000);   // allow for a computer clock that's a little fast
     onTick(st || "waiting");
     if (st === "built" && fresh) return true;
     if (st === "errored" && fresh) return false;

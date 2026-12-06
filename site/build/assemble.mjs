@@ -5,6 +5,19 @@ import { writerSubjectRe } from "../engine/core.mjs";
 import * as yaml from "../vendor/js-yaml.mjs";
 
 /* ---------- Reading what people paste back ---------- */
+// Pasted replies and backup files are untrusted: a key such as "__proto__" would otherwise reach
+// Object.prototype when the data is merged into the builder's state. Returns a plain copy without them.
+const BAD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+export function noProto(x, depth = 0) {
+  if (depth > 40) return null;
+  if (Array.isArray(x)) return x.map(v => noProto(v, depth + 1));
+  if (x && typeof x === "object") {
+    const out = {};
+    for (const k of Object.keys(x)) if (!BAD_KEYS.has(k)) out[k] = noProto(x[k], depth + 1);
+    return out;
+  }
+  return x;
+}
 // Accept the whole AI reply: find the YAML block, fix curly quotes, and parse it.
 export function readReply(text) {
   if (!text || !text.trim()) return { error: "Nothing pasted yet." };
@@ -19,7 +32,7 @@ export function readReply(text) {
   const tries = [t.replace(/[‘’]/g, "'").replace(/[“”]/g, "'"), t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"')];
   let firstErr;
   for (const x of tries) {
-    try { const data = yaml.load(x); if (data && typeof data === "object") return { data, truncated: cut }; } catch (e) { firstErr = firstErr || e; }
+    try { const data = yaml.load(x); if (data && typeof data === "object") return { data: noProto(data), truncated: cut }; } catch (e) { firstErr = firstErr || e; }
   }
   // A reply cut off mid-sentence: keep everything up to the last complete top-level section
   // (only the last few dozen section starts are tried, so a huge paste can't freeze the page)
@@ -27,7 +40,7 @@ export function readReply(text) {
   for (let end = lines.length - 1, tried = 0; end > 0 && tried < 40; end--) {
     if (!/^[A-Za-z_][\w-]*\s*:/.test(lines[end])) continue;
     tried++;
-    try { const data = yaml.load(lines.slice(0, end).join("\n")); if (data && typeof data === "object") return { data, truncated: true }; } catch (_) {}
+    try { const data = yaml.load(lines.slice(0, end).join("\n")); if (data && typeof data === "object") return { data: noProto(data), truncated: true }; } catch (_) {}
   }
   const e = firstErr || {};
   const where = e.mark ? ` (around line ${e.mark.line + 1})` : "";
@@ -36,6 +49,8 @@ export function readReply(text) {
 
 const str = (v) => (v == null ? "" : String(v).trim());
 const strs = (a) => (Array.isArray(a) ? a.map(str) : []);
+// Subject lines are one line: line breaks and tabs from a reply become single spaces
+const oneLine = (t) => t.replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
 const id = (v) => str(v).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
 export const slugId = id;
@@ -146,7 +161,7 @@ export function takeWriting(d, s) {
   Object.entries(d.asks || {}).forEach(([k, a]) => { const list = strs((a || {}).list).filter(Boolean), prose = strs((a || {}).prose).filter(Boolean).map(t => lcFirst(t.replace(/\.$/, ""), [ctxOf(s).org])); if (list.length && prose.length) fr.asks[k] = { list, prose }; });
   const pts = d.points || d.arguments || {};
   Object.entries(pts).forEach(([k, a]) => { if (a && typeof a === "object") gen.args[k] = { primary: strs(a.primary).filter(Boolean), extra: strs(a.extra).filter(Boolean), secondary: strs(a.secondary).filter(Boolean) }; });
-  if (strs(d.subjects).filter(Boolean).length) ph.subjects = [...new Set([...(ph.subjects || []), ...strs(d.subjects).filter(Boolean)])];
+  if (strs(d.subjects).filter(Boolean).length) ph.subjects = [...new Set([...(ph.subjects || []), ...strs(d.subjects).map(oneLine).filter(Boolean)])];
   if (strs(d.topics).filter(Boolean).length) ph.topics = strs(d.topics).filter(Boolean);
   if (strs(d.ask_first).filter(Boolean).length) ph.ask_first = strs(d.ask_first).filter(Boolean);
   return { value: gen, missing: writingMissing(s), problems: writingProblems(s) };
@@ -178,7 +193,7 @@ function writingProblems(s) {
 /* ---------- Recipients pasted or uploaded from a spreadsheet ---------- */
 // Accepts CSV, tab-separated (pasted from Excel/Sheets), or loose lines with email addresses in them.
 export function parseRecipients(text, groups) {
-  const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  const EMAIL = /[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
   const lines = text.replace(/\r\n?/g, "\n").split("\n").filter(l => l.trim());
   if (!lines.length) return [];
   const sep = lines[0].includes("\t") ? "\t" : lines[0].includes(",") && !/@[^,]*,/.test(lines[0]) || /^(name|title|role|email|to)\b/i.test(lines[0]) ? "," : null;
@@ -220,7 +235,7 @@ const NAME_PLAIN = /\b([A-Z][a-z][a-zA-Z'’-]+(?:\s+[A-Z][a-z][a-zA-Z'’-]+){1
 // A line written loosely, e.g. "the Librarian (Dr Helen Achebe) - librarian@x.example but cc her own one h.achebe@x.example,
 // and Dr Raj Patel (raj.patel@x.example)". Each address starts a person, unless the words just before it say "cc".
 function looseLine(line, group) {
-  const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+  const EMAIL = /[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
   const out = []; let last = 0, m;
   while ((m = EMAIL.exec(line))) {
     const before = line.slice(last, m.index); last = m.index + m[0].length;
@@ -264,7 +279,7 @@ export const DEFAULTS = {
   supporting_leads: ["", "", "", "I would also like you to know that:", "A few other points:"],
   // {decider} = "the Council", {Decider} = "The Council", {people} = "residents"
   ask_leads: ["I ask {decider} to:", "Specifically, I am asking {decider} to:", "I urge {decider} to:", "What I would like to see:"],
-  ask_prose: ["I would ask {decider} to", "Please", "I hope {decider} will", "I urge {decider} to", "I am asking {decider} to"],
+  ask_prose: ["I would ask {decider} to", "I hope {decider} will", "I urge {decider} to", "I am asking {decider} to", "I ask {decider} to"],
   closings_long: [
     "Thank you for considering my concerns. I would welcome a response explaining how the views of {people} will be taken into account before this decision is made.",
     "Thank you for your time. I would appreciate a reply setting out how {people} will be consulted before any decision is made.",
@@ -302,7 +317,8 @@ export function greetingsFor(lists, org) {
   const body = /\b(council|board|committee|senate|assembly|trust|executive|panel|commission|cabinet)$/i.test(o);
   return o && body ? [`Dear members of the ${o},`, "Dear decision-makers,", "Dear all,"] : ["Dear decision-makers,", "Dear all,"];
 }
-const fillCtx = (t, c) => t.replace(/\{decider\}/g, c.decider).replace(/\{Decider\}/g, c.decider.charAt(0).toUpperCase() + c.decider.slice(1)).replace(/\{people\}/g, c.people);
+// Functions as replacements, so a "$" in what the group typed is kept as it is
+const fillCtx = (t, c) => t.replace(/\{decider\}/g, () => c.decider).replace(/\{Decider\}/g, () => c.decider.charAt(0).toUpperCase() + c.decider.slice(1)).replace(/\{people\}/g, () => c.people);
 
 // The choices students see. If the group hasn't set any, each list adds to the one before it.
 export function recipientChoices(R) {
@@ -427,6 +443,11 @@ export function assemble(s) {
   const re = writerSubjectRe(raw);
   // …and questions ("How many hands are on the ward?"), which read as rhetorical in a subject line
   if (raw.pools && Array.isArray(raw.pools.subjects)) { const keep = raw.pools.subjects.filter(t => !(re && re.test(t)) && !/\?\s*$/.test(t)); if (keep.length >= 20) raw.pools.subjects = keep; }
+  // Stray spaces typed into names, titles and page wording ("Sam  Lee", "Dr ") are tidied rather than blocking the build
+  const tidy = (t) => typeof t === "string" ? t.replace(/[ \t]{2,}/g, " ").trim() : t;
+  raw.title = tidy(raw.title);
+  (raw.recipients.people || []).forEach(p => { for (const k of ["name", "title", "role", "to", "cc"]) if (p[k] != null) p[k] = tidy(p[k]); });
+  if (raw.page) for (const k of Object.keys(raw.page)) raw.page[k] = tidy(raw.page[k]);
   return { raw, ledger };
 }
 
@@ -475,6 +496,8 @@ export function applyFix(s, quote, replacement) {
         // A replacement that contains the quote ("x" → "x on Route 412") isn't applied again where it's already in
         if (typeof o[i] === "string" && o[i].includes(quote) && !(replacement.includes(quote) && o[i].includes(replacement))) {
           let v = dropRepeats(o[i].split(quote).join(replacement).replace(/\s{2,}/g, " ").trim());
+          // A fix that leaves loose punctuation ("I , but…") isn't applied: the sentence would read broken
+          if (/\s[,.;:]|^\s*[,.;:]/.test(v)) continue;
           // A fix that leaves a scrap ("I") removes the whole item instead
           if (v && v.split(/\s+/).length < 3 && o[i].split(/\s+/).length >= 3) v = "";
           if (!v && protect(o)) continue;

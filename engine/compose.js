@@ -21,7 +21,7 @@ function composeLetter(C, seed, v) {
   // Oxford comma when items themselves contain "and", so "rest and recover, and visit family" stays readable
   const listJoinOx = (a) => a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + (a.length > 2 || a.some(x => / and /.test(x)) ? ", and " : " and ") + a[a.length - 1];
   const listJoin = (a) => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
-  const fill = (t, vars) => t.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+  const fill = (t, vars) => t.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? vars[k] : m));
 
   const name = (v.name || "").trim(), uid = (v.uid || "").trim(), stage = v.stage || "", college = v.college || "", own = (v.own || "").trim();
   // Answers labelled for one kind of writer ("Staff: I work weekend shifts") only count for that kind
@@ -66,7 +66,8 @@ function composeLetter(C, seed, v) {
   // Greeting: names for three or fewer recipients, otherwise a group greeting
   const hello = !MORE && chance("hello", 0.25) ? "Hello" : "Dear";
   // Names only when every recipient has one; otherwise a group greeting
-  const named = opt.greetNames.every(Boolean);
+  // Names only when every recipient has one, and they're not the same name twice ("Dear Sam, Sam and Sam")
+  const named = opt.greetNames.every(Boolean) && (!MORE || new Set(opt.greetNames).size === opt.greetNames.length);
   const greet = opt.greetNames.length <= (MORE ? 4 : 3) && named ? hello + " " + listJoin(opt.greetNames) + ","
     : MORE && opt.greetNames.some(Boolean) && opt.greetNames.length > 1 && chance("greet-first", 0.6) ? `Dear ${opt.greetNames.find(Boolean)} and colleagues,`
     : pick("greet", opt.greetings);
@@ -77,7 +78,9 @@ function composeLetter(C, seed, v) {
   if (stage || college) {
     const desc = stage || W.noun;
     const art = MORE && /^(a|an|the|my|our|one|someone|somebody|part)\b/i.test(desc) ? "" : /^[aeiou]/i.test(desc) ? "an " : "a ";
-    const suffix = MORE && college && W.suffix && W.suffix.split(" ")[0] === String(W.group_prefix).split(" ")[0] ? W.suffix.replace(/^\S+\s+/, "") : W.suffix;
+    // A description that already says where ("a tenant of the Association") doesn't get another place added
+    const placed = MORE && stage && /\b(at|of|in|from|on)\b/.test(stage);
+    const suffix = placed ? "" : MORE && college && W.suffix && W.suffix.split(" ")[0] === String(W.group_prefix).split(" ")[0] ? W.suffix.replace(/^\S+\s+/, "") : W.suffix;
     who = [`${art}${desc}${college ? " " + W.group_prefix + " " + college : ""}`, suffix].filter(Boolean).join(suffix !== W.suffix ? ", " : " ");
   }
   let opener = pick("opener", P.openers.map(t => fill(t, { name: nm, who })));
@@ -101,7 +104,8 @@ function composeLetter(C, seed, v) {
     if (/\bwrit/i.test(topic) && /\bwrit/i.test(opener)) opener = opener.replace(/^I am writing as /, "I am ").replace(/^I wanted to write to you myself as /, "I am ").replace(/^I write to you as /, "I am ").replace(/^I am (\S+), writing as /, "I am $1, ");
     if (shape === "askfirst") order = "who"; else order = pick("open-order", opener ? ["who", "who", "who", "why", "why", "as", "as", "mine"] : ["who"]);
     if (order === "as" && !/^I (am|want|would|wanted)\b/.test(topic)) order = "who";
-    if (order === "why" && !/^(I|I'm|I've|I'd|My|Since|After|When|Having|Before)\b/.test(topic)) order = "who";
+    const askLike = /\b(ask|asking|urge|urging|request|calling on)\b[^.]*\bto\b/i.test(topic) || /^Please (?!consider|read|accept|take)/.test(topic);
+    if (order === "why" && (askLike || !/^(I|I'm|I've|I'd|My|Since|After|When|Having|Before)\b/.test(topic))) order = "who";
   }
   // Puts the opening together; a typed sentence ("I live in Westside") goes with who the writer is
   const openWith = (extra) => {
@@ -132,7 +136,9 @@ function composeLetter(C, seed, v) {
     const fw = new Set(first.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2));
     const echo = (t) => { const w = t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x.length > 2); return w.length && w.filter(x => fw.has(x)).length / w.length >= 0.5; };
     const firstPerson = /\b(I|my|me)\b/i.test(first), restPerson = rest.some(t => /\b(I|my|me)\b/.test(t));
-    if (first && rest.length && !rest.some(leans) && !rest.some(echo) && (firstPerson || !restPerson)) primaryChosen = [first, ...rest].join(" ");
+    // Same voice throughout ("I …" with "I …", "residents …" with "residents …"), and nothing pointing back at "them"
+    const otherPeople = rest.some(t => /\b(they|them|their|theirs)\b/i.test(t));
+    if (first && rest.length && !rest.some(leans) && !rest.some(echo) && firstPerson === restPerson && !otherPeople) primaryChosen = [first, ...rest].join(" ");
   }
   // An extra sentence that mostly repeats the main one is left out
   const wset = (t) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2));
@@ -255,7 +261,7 @@ function composeLetter(C, seed, v) {
   if (MORE && chance("askorder", 0.35) && asks.length > 2) asks = [asks[0], ...shuffled(asks.slice(1).map((a, i) => ({ ...a, id: a.id || "r" + i })), "askorder")];
   // The opening already makes the main ask ("I'm writing to ask the Council to keep…"): the closing asks don't repeat it
   const key = (t) => String(t).toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter(w => w.length > 3);
-  const openAsks = MORE && [...(REQUIRED_ASK.prose || []), ...(REQUIRED_ASK.list || [])].some(a => { const w = key(a).slice(0, 4); const t = key(topic); return w.length >= 3 && w.every(x => t.includes(x)); });
+  const openAsks = MORE && (/\b(ask|asking|urge|urging|request|calling on)\b[^.]*\bto\b/i.test(topic) || /^Please (?!consider|read|accept|take)/.test(topic) || [...(REQUIRED_ASK.prose || []), ...(REQUIRED_ASK.list || [])].some(a => { const w = key(a).slice(0, 4); const t = key(topic); return w.length >= 3 && w.every(x => t.includes(x)); }));
   if (MORE && (shape === "askfirst" || openAsks) && asks.length > 1) asks = asks.filter(a => a.list !== REQUIRED_ASK.list);
   let askP = "";
   if (shape === "askfirst" && (chance("askfirst-noask", 0.5) || !asks.length)) askP = "";
@@ -352,7 +358,7 @@ function composeLetter(C, seed, v) {
         // A single ask keeps its lead-in, so it doesn't read as an order: "I ask the Board to withdraw the plan."
         const low = /^I\b|^[A-Z][\w'’-]*\s+[A-Z0-9]|^[A-Z]{2,}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
         if (MORE && /\bto:$/.test(lines[0])) return lines[0].replace(/:$/, "") + " " + low;
-        if (MORE && /(would|'d|’d) like to see:$/.test(lines[0])) return "Please " + low;
+        if (MORE && /(would|'d|’d) like to see:$/.test(lines[0])) { const to = P.ask_leads.find(l => /\bto:$/.test(l)); return to ? to.replace(/:$/, "") + " " + low : "Please " + low; }
         return t.charAt(0).toUpperCase() + t.slice(1);
       }
       let k = 0; return lines.map(l => /^\d+\. /.test(l) ? `${++k}. ` + l.replace(/^\d+\. /, "") : l).join("\n");
@@ -375,7 +381,27 @@ function composeLetter(C, seed, v) {
   }
 
   const body = [greet, ...paras, sig.join("\n")].join("\n\n");
-  const subject = pick("subject", P.subjects);
+  // The AI writes about 30 subjects. People also say who they are, or don't bother with a capital,
+  // so some letters get one of those touches: no single line repeats as often, and none is a fixed keyword.
+  function varySubject(s) {
+    const who = (() => {
+      // Only what the writer picked about themselves, kept short, and not when the subject already says it
+      const short = (x) => x && !/^(I|I'm|My)\b/.test(x) && x.split(/\s+/).length <= 3;
+      const label = (C.stage_labels || {})[stage] || "";
+      const st = short(stage) ? stage : short(label) && !/\bof\b/.test(label) ? label : "";
+      const bare = st.replace(/^(a|an)\s+/i, "").trim();
+      const root = (bare.split(/\s+/).pop() || "").toLowerCase().replace(/s$/, "");
+      if (!bare || /^[A-Z]{2,}/.test(bare) || (root && s.toLowerCase().includes(root))) return "";
+      return (/^[aeiou]/i.test(bare) ? "an " : "a ") + bare.charAt(0).toLowerCase() + bare.slice(1);
+    })();
+    const roll = hash(seed + "?subject-form") % 100;
+    if (who && !/:/.test(s) && roll < 8 && s.length + who.length < 64) return `From ${who}: ${s}`;
+    if (who && roll >= 8 && roll < 20 && s.length + who.length < 62) return `${s.replace(/[.!]$/, "")} (from ${who})`;
+    if (roll >= 22 && roll < 32 && /^(Please|Request|Requesting|Asking|A|About|Why|Keep|Hold|Concern|Concerned|Question|Before|Thoughts|Quick|Letter|Feedback|Objection|Worried|Reconsider|Reconsidering|Think|Let|Listen|Consult|Give|Speak|Hoping|Respectfully|Writing|Looking|Going|Notes|Changes|Access|Late-night|Overnight|Fewer|Heavier|Studying|Working|Nowhere|Do|Don't)\b/.test(s)) return s.charAt(0).toLowerCase() + s.slice(1);
+    return s;
+  }
+  // One line only: a line break in a subject must never reach the email link as a header
+  const subject = (MORE ? varySubject(pick("subject", P.subjects)) : pick("subject", P.subjects)).replace(/[\r\n\t]+/g, " ");
 
   const missing = [];
   if (!name) missing.push("your first name");
@@ -391,7 +417,7 @@ function composeLetter(C, seed, v) {
   const outlook = `ms-outlook://compose?to=${addrs(toList)}${ccQ}&bcc=${e(C.campaign_inbox)}&subject=${e(subject)}&body=${e(body)}`;
   // Whatever email app the device uses by default. To addresses go in the mailto path as-is;
   // the validator checks they are plain addresses.
-  const mailto = `mailto:${toList.join(",")}?${ccList.length ? "cc=" + addrs(ccList) + "&" : ""}bcc=${e(C.campaign_inbox)}&subject=${e(subject)}&body=${e(body)}`;
+  const mailto = `mailto:${toList.join(",")}?${ccList.length ? "cc=" + addrs(ccList) + "&" : ""}bcc=${e(C.campaign_inbox)}&subject=${e(subject)}&body=${e(MORE ? body.replace(/\n/g, "\r\n") : body)}`;
 
   return { subject, body, toList, ccList, bcc: C.campaign_inbox, ok, status, mailto, outlook, nameSlot: NAME_SLOT };
 }

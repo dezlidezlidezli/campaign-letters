@@ -209,7 +209,7 @@ dialog.guide::backdrop { background: rgba(20,19,20,.55); }
 .fix-row { margin-top: 2px; }
 .todo { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 
-.toast { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); background: var(--inverse); color: var(--inverse-text); padding: 10px 18px; border-radius: 9999px; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 50; }
+.toast { position: fixed; left: 50%; top: 76px; transform: translateX(-50%); max-width: calc(100vw - 32px); text-align: center; background: var(--inverse); color: var(--inverse-text); padding: 10px 18px; border-radius: 9999px; font-weight: 600; font-size: 14px; opacity: 0; transition: opacity .15s; pointer-events: none; z-index: 50; }
 .toast.on { opacity: 1; }
 
 
@@ -347,7 +347,7 @@ details.card:hover > summary h2 { text-decoration: underline; text-decoration-th
 .font-card { min-width: 0; overflow: hidden; display: grid; gap: 6px; padding: 14px; border: 1px solid var(--hair); border-radius: var(--r-sm); background: var(--card); cursor: pointer; }
 .font-card input { position: absolute; opacity: 0; pointer-events: none; }
 .font-card:has(input:checked) { border-color: var(--step); box-shadow: inset 0 0 0 2px var(--step); }
-.font-sample { font-size: 30px; line-height: .95; color: var(--text); overflow-wrap: anywhere; }
+.font-sample { font-size: 30px; line-height: .95; word-spacing: .12em; color: var(--text); overflow-wrap: anywhere; }
 .opt { display: inline-flex; gap: 8px; align-items: center; padding: 8px 14px; border: 1px solid var(--hair); border-radius: 9999px; background: var(--card); cursor: pointer; font-size: 14.5px; }
 .opt:has(input:checked) { border-color: var(--text); background: var(--alt); font-weight: 600; }
 .opt input { margin: 0; }
@@ -361,7 +361,9 @@ details.card:hover > summary h2 { text-decoration: underline; text-decoration-th
   .preview-side { position: static; }
 }
 @media (max-width: 560px) {
-  .nav .hint { display: none; }
+  /* On a phone the reason Next is blocked sits above the bar's buttons instead of disappearing */
+  .nav .row { flex-wrap: wrap; justify-content: flex-end; }
+  .nav .hint { flex-basis: 100%; text-align: right; font-size: 13px; }
   .person-cols { display: none; }
   .person-who { grid-template-columns: 1fr; }
   .person-addr { grid-template-columns: 30px minmax(0, 1fr); }
@@ -372,7 +374,7 @@ details.card:hover > summary h2 { text-decoration: underline; text-decoration-th
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 16px; }
   .app > nav { position: static; }
-  .steps { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 6px; scrollbar-width: none; }
+  .steps { display: flex; overflow-x: auto; gap: 4px; padding-bottom: 6px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .steps li { flex: none; }
   .steps a { grid-template-columns: 26px auto; padding: 6px 12px 6px 6px; font-size: 14px; }
   .steps .side, .steps .stage { display: none; }
@@ -399,7 +401,7 @@ details.card:hover > summary h2 { text-decoration: underline; text-decoration-th
 .look.on { border-color: var(--step); box-shadow: inset 0 0 0 2px var(--step); }
 .look-band { display: block; background: var(--b); color: #fff; padding: 14px 10px; min-height: 64px; }
 .look-band.paper { background: color-mix(in srgb, var(--b) 8%, #fbfaf7); color: var(--b); border-top: 4px solid var(--b); }
-.look-band span { display: block; font-size: 20px; line-height: 1; overflow-wrap: anywhere; }
+.look-band span { display: block; font-size: 20px; line-height: 1; word-spacing: .12em; overflow-wrap: anywhere; }
 .look-name { font-size: 13px; color: var(--text-2); padding: 0 2px 2px; }
 /* "Your own" colour shows the colour picked, or a rainbow before one is */
 .swatch.own { position: relative; }
@@ -435,3 +437,15 @@ h2.sub, .round h3 { font-size: 19px; }
 
 /* An address that can't work */
 input[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+
+/* "Just looking?" on the first step, and the strip shown while trying the example */
+.card.try { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--alt); border-style: dashed; }
+.card.try h2 { margin: 0 0 4px; }
+.card.try p { margin: 0; max-width: 52ch; }
+.example-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; margin-bottom: 16px; border-radius: 12px; background: var(--warn-bg); color: var(--text); font-size: 15px; }
+
+/* While the example's reply is pasted in parts, only the heading and a "reading" note show */
+#panel.example-busy > :not(.example-bar):not(.example-loading):not(.poster) { display: none; }
+.example-loading p { margin: 0; }
+/* Phones and tablets can't drag files in: the button is the way */
+@media (hover: none) { .drop .sub { display: none; } }

@@ -16,6 +16,7 @@ export function textProblems(body, subject, raw) {
   if (/(^|[\s(])i([\s,.;:!?)]|$)/m.test(both)) add("tidy", 'a lowercase "i"', /(^|[\s(])i([\s,.;:!?)]|$)/m);
   if (/(^|\n\n)[a-z]/.test(body)) add("tidy", "a paragraph starting with a lowercase letter", /(^|\n\n)[a-z]/);
   if (/\n\n\n|^\s|\s$/.test(body)) add("tidy", "an empty paragraph");
+  if (/\w \s*[,.;:](\s|$)/.test(body.replace(/^- /gm, ""))) add("tidy", "a space before a comma or full stop", /\w \s*[,.;:](\s|$)/);
   if (/\[Your|\{\w+\}|\{\{/.test(both)) add("gap", "a leftover placeholder", /\[Your|\{\w+\}|\{\{/);
   // The greeting is built from recipients' names: stray punctuation there means a name was read wrongly
   const greet = body.split("\n")[0] || "";

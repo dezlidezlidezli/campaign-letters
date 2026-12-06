@@ -109,7 +109,7 @@ async function main() {
         if (L.cc.join() !== o.cc.join()) fails.push(`${o.id} ${kind}: Cc differs from the data (${L.cc.length} vs ${o.cc.length})`);
         if (L.bcc.join() !== raw.campaign_inbox) fails.push(`${o.id} ${kind}: Bcc is ${L.bcc.join() || "missing"}`);
         if (L.subject !== subject) fails.push(`${o.id} ${kind}: subject differs from the preview`);
-        if (L.body !== body) fails.push(`${o.id} ${kind}: body differs from the preview`);
+        if (String(L.body).replace(/\r\n/g, "\n") !== String(body).replace(/\r\n/g, "\n")) fails.push(`${o.id} ${kind}: body differs from the preview`);
       }
       if (pg.$("oBody").textContent.includes(raw.campaign_inbox)) fails.push("Bcc address shown in the draft");
     }
@@ -125,12 +125,12 @@ async function main() {
     // Disabled until a first name is entered
     let pg = open(html, { seed: "b1", prefix });
     let r = pg.read();
-    expect(pg.$("copyLetter").disabled, "Copy letter enabled without a name");
+    expect(pg.$("copyLetter").getAttribute("aria-disabled") === "true", "Copy letter enabled without a name");
     expect(pg.$("mailto").getAttribute("aria-disabled") === "true", "Send button enabled without a name");
     expect(r.status === "Add your first name.", `status without a name is "${r.status}"`);
     expect(r.body.includes("[Your first name]"), "no name placeholder in the unsigned letter");
     pg.set({ name: "Sam" });
-    expect(!pg.$("copyLetter").disabled && pg.$("mailto").getAttribute("aria-disabled") === "false", "buttons still disabled after entering a name");
+    expect(pg.$("copyLetter").getAttribute("aria-disabled") === "false" && pg.$("mailto").getAttribute("aria-disabled") === "false", "buttons still disabled after entering a name");
     expect(/^Ready to send to \d+ recipients?\.$/.test(pg.read().status), "status after name: " + pg.read().status);
     // Short address display
     if (opts[0].to.length > 3) {

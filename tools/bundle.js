@@ -18,5 +18,8 @@ for (const [from, to] of [["node_modules/pdfjs-dist/build/pdf.min.mjs", "site/ve
 // The landing page's live demo uses Save Our Midsems' real content
 const { loadCampaign, runtimeData } = require("./lib");
 const mid = loadCampaign("save-our-midsems").raw;
+// The made-up campaign people can try the builder with (material and ready-made AI replies)
+fs.mkdirSync(path.join(ROOT, "site/examples/try"), { recursive: true });
+for (const f of fs.readdirSync(path.join(ROOT, "tests/fixtures/garden"))) fs.copyFileSync(path.join(ROOT, "tests/fixtures/garden", f), path.join(ROOT, "site/examples/try", f));
 out("site/examples/save-our-midsems.json", JSON.stringify({ C: runtimeData(mid), question: mid.lead.question, title: mid.title, url: mid.site_url }));
 console.log("Bundled engine into site/engine and site/vendor");

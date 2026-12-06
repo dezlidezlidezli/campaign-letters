@@ -2,7 +2,11 @@
 // and this file makes the reply safe to put on the page (no scripts, no outside files, styles kept inside the element).
 
 const TAGS = new Set(("div span p strong em b i small br ul ol li h2 h3 h4 figure figcaption table thead tbody tr th td time abbr mark sup sub "
-  + "svg g rect circle ellipse line polyline polygon path text tspan title desc defs lineargradient stop").split(" "));
+  + "svg g rect circle ellipse line polyline polygon path text tspan defs lineargradient stop").split(" "));
+// Drawing tags only count inside <svg>, and page tags only outside it: anything in another namespace
+// (MathML, or a tag that changes meaning when the markup is read again) is dropped
+const SVG_NS = "http://www.w3.org/2000/svg", HTML_NS = "http://www.w3.org/1999/xhtml";
+const SVG_TAGS = new Set("svg g rect circle ellipse line polyline polygon path text tspan defs lineargradient stop".split(" "));
 const ATTRS = new Set(("class style role colspan rowspan datetime title viewbox width height x y x1 y1 x2 y2 cx cy r rx ry d points fill stroke "
   + "stroke-width stroke-linecap stroke-linejoin stroke-dasharray opacity fill-opacity transform text-anchor dominant-baseline font-size "
   + "font-weight font-family letter-spacing xmlns preserveaspectratio offset stop-color gradientunits").split(" "));
@@ -43,7 +47,8 @@ export function readVisualReply(text) {
   // A free plan sometimes stops before the closing ``` of the last block: take what's there
   const block = (lang) => { const m = t.match(new RegExp("```\\s*" + lang + "\\b[^\\n]*\\n([\\s\\S]*?)(```|$)", "i")); return m ? m[1] : ""; };
   let html = block("html"), css = block("css");
-  if (!html) { const any = t.match(/```[^\n]*\n([\s\S]*?)```/); html = any ? any[1] : (/<\w/.test(t) ? t : ""); }
+  // No html block: an unlabelled block (or plain markup) may be the html, but never a block labelled css
+  if (!html) { const any = t.match(/```(?!\s*css\b)[^\n]*\n([\s\S]*?)(```|$)/i); html = any ? any[1] : (/<\w/.test(t.replace(/```\s*css\b[\s\S]*?(```|$)/i, "")) ? t.replace(/```\s*css\b[\s\S]*?(```|$)/i, "") : ""); }
   html = html.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (_, c) => { css += "\n" + c; return ""; });
   if (!html.trim()) return { error: "There's no HTML in that reply. Copy the whole reply, including the parts in code boxes." };
   return { html: html.trim(), css: css.trim() };
@@ -55,11 +60,14 @@ export function cleanHtml(html, doc = globalThis.document) {
   tpl.innerHTML = html;
   let removed = 0;
   const walk = (node) => {
-    for (const el of [...node.children]) {
-      const tag = el.tagName.toLowerCase();
-      if (!TAGS.has(tag)) {
+    for (const n of [...node.childNodes]) {
+      if (n.nodeType === 3) continue;                      // text
+      if (n.nodeType !== 1) { n.remove(); continue; }      // comments and anything else that isn't an element
+      const el = n, tag = el.tagName.toLowerCase();
+      const ns = el.namespaceURI, rightNs = SVG_TAGS.has(tag) ? ns === SVG_NS : ns === HTML_NS;
+      if (!TAGS.has(tag) || !rightNs) {
         removed++;
-        if (/^(script|style|iframe|object|embed|link|meta|form|input|button|img|video|audio|a|base|foreignobject|use|image)$/.test(tag)) el.remove();
+        if (/^(script|style|iframe|object|embed|link|meta|form|input|button|img|video|audio|a|base|foreignobject|use|image|math|title|desc|textarea|select|option|template|noscript|noembed|noframes|xmp|plaintext|listing|svg)$/.test(tag) || (ns !== HTML_NS && ns !== SVG_NS)) el.remove();
         else { walk(el); el.replaceWith(...el.childNodes); }
         continue;
       }
@@ -82,12 +90,12 @@ export function cleanHtml(html, doc = globalThis.document) {
 // Put every rule inside .custom-visual so the element can't restyle the form or the letter
 export function scopeCss(css) {
   // Strings and comments go first (a "}" inside a string would end a rule early), and nothing may contain "<"
-  const src = decode(String(css || "")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/"[^"]*"|'[^']*'/g, '""').replace(/</g, "");
+  const src = decode(String(css || "")).replace(/\/\*[\s\S]*?(\*\/|$)/g, "").replace(/"[^"]*"|'[^']*'/g, '""').replace(/</g, "");
   let out = "", i = 0;
   const scopeSel = (sel) => sel.split(",").map(x => x.trim()).filter(Boolean).map(x => {
     if (/^(:root|html|body)\b/.test(x)) return "";   // page-wide rules are dropped, not moved onto the wrapper
     x = x.replace(new RegExp("^\\." + WRAP + "\\b"), "").trim();
-    if (!x || /^[~+>]/.test(x) || !balanced(x)) return "";   // the wrapper itself stays as the page sets it; "~ form" reaches outside
+    if (!x || /^[~+>]/.test(x) || /\/\*|["'\\]/.test(x) || !balanced(x)) return "";   // the wrapper itself stays as the page sets it; "~ form" reaches outside
     return `.${WRAP} ${x}`;
   }).filter(Boolean).join(", ");
   while (i < src.length) {
@@ -97,7 +105,7 @@ export function scopeCss(css) {
     let head = src.slice(i, open); head = head.slice(head.lastIndexOf(";") + 1).trim();
     let depth = 1, j = open + 1;
     while (j < src.length && depth) { if (src[j] === "{") depth++; else if (src[j] === "}") depth--; j++; }
-    const body = src.slice(open + 1, j - 1);
+    const body = src.slice(open + 1, depth ? j : j - 1);   // a reply cut off inside its last rule keeps what's there
     if (/^@media\b/i.test(head) && !/[{}]/.test(head) && balanced(head)) { const inner = scopeCss(body); if (inner) out += `${head} {\n${inner}\n}\n`; }
     else if (!head.startsWith("@") && head && !/[{}]/.test(head) && scopeSel(head)) {
       const decls = cleanDeclarations(body.replace(/\{[^{}]*\}/g, ""));   // nested rules are dropped
@@ -113,6 +121,8 @@ export function takeVisual(text, doc) {
   const r = readVisualReply(text);
   if (r.error) return r;
   const c = cleanHtml(r.html, doc);
+  // Read the cleaned markup again: if cleaning it a second time changes anything, it's a trick, not a design
+  if (c.html && cleanHtml(c.html, doc).html !== c.html) return { error: "That reply has markup that couldn't be made safe. Ask your AI for plain HTML and CSS." };
   if (!c.html) return { error: "Nothing usable was left in that reply after removing scripts and outside files. Ask your AI for plain HTML and CSS." };
   return { html: `<div class="${WRAP}">${c.html}</div>`, css: scopeCss(r.css), removed: c.removed };
 }

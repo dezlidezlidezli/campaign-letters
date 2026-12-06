@@ -26,7 +26,7 @@ It started as [Save Our Midsems](https://saveourmidsems.github.io), built by han
 5. **Recipients**: lists of people, To and Cc, and the choices supporters see, with a live preview.
 6. **Design and publish**: ready-made looks, colour, type, band, corners, page wording, an optional custom element under the headline (described in words, built by the group's AI, cleaned and previewed here), then one click to publish to the campaign's own `name.github.io`, or download and upload. The builder tells the group when the live page is out of date and lets them publish the changes.
 
-Generic phrasing (greetings, openings, closings, sign-offs) is built in; the AI writes only campaign-specific wording. Nothing about supporters leaves their own browser: the campaign page keeps their unsent draft on their device only, and letters go from their own email. The builder saves a group's work in the group's browser, with backup files to move between computers.
+Generic phrasing (greetings, openings, closings, sign-offs) is built in; the AI writes only campaign-specific wording. Nothing supporters type leaves their own device until they send their letter from their own email: the campaign page keeps their unsent draft on their device only. (The page loads its fonts from Google Fonts, so Google sees each visit.) The builder saves a group's work in the group's browser, with backup files to move between computers.
 
 ## Commands
 

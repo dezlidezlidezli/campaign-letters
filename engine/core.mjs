@@ -3,7 +3,7 @@
 const ADDRESS_STATUSES = ["confirmed", "brief", "guessed", "unrecorded"];
 const LEDGER_STATUSES = ["verified", "brief", "unverified"];
 const FIRST_PERSON = /\b(I|I'm|I've|I'd|[Mm]e|[Mm]y)\b/;
-const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const PLAIN_EMAIL = /^[A-Za-z0-9._+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 // Every string in an object, with its path, for content-wide scans.
 function strings(obj, at = "", out = []) {
@@ -154,7 +154,7 @@ if (kindRe) for (const sub of [...new Set(list((raw.pools || {}).subjects))]) if
   // A custom element is code: whatever made it, it must not be able to run script or load anything
   if (raw.visual && raw.visual.type === "html") {
     const h = String(raw.visual.html || ""), c = String(raw.visual.css || "");
-    if (/<\s*(script|style|iframe|object|embed|link|meta|img|a|form|input|button|base|foreignobject|use|image)\b|[\s/"']on\w+\s*=|javascript:|[\s/"']id\s*=|url\s*\(|https?:/i.test(h)) err("visual.html has something that isn't allowed (scripts, links, images, ids or event handlers). Paste the element's reply again.");
+    if (/<!--|<\s*\/?\s*(script|style|iframe|object|embed|link|meta|img|a|form|input|button|base|foreignobject|use|image|math|title|desc|textarea|select|template|noscript|noembed|noframes|xmp|plaintext|listing|video|audio)\b|[\s/"']on\w+\s*=|javascript:|[\s/"']id\s*=|url\s*\(|https?:/i.test(h)) err("visual.html has something that isn't allowed (scripts, links, images, ids or event handlers). Paste the element's reply again.");
     if (/<|url\s*\(|@import|image-set|https?:|\/\/|\\|expression\s*\(/i.test(c)) err("visual.css has something that isn't allowed (outside files or markup). Paste the element's reply again.");
   }
   for (const [p, s] of all) {
@@ -218,11 +218,13 @@ export function compileRecipients(raw) {
   const people = (raw.recipients.people || []).filter(p => !p.exclude);
   return (raw.recipients.options || []).map(o => {
     const entries = people.filter(p => (p.groups || []).some(g => (o.groups || []).includes(g)));
-    const uniq = (a) => [...new Set(a)];
+    // Each address once, whatever its capitals; anyone already in To isn't copied in Cc as well
+    const uniq = (a) => { const seen = new Set(); return a.filter(x => { const k = String(x).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+    const to = uniq(entries.map(p => p.to)), toKeys = new Set(to.map(x => String(x).toLowerCase()));
     return {
       id: o.id, label: o.label, greetings: o.greetings || [],
-      to: uniq(entries.map(p => p.to)),
-      cc: uniq(entries.filter(p => p.cc).map(p => p.cc)),
+      to,
+      cc: uniq(entries.filter(p => p.cc).map(p => p.cc)).filter(x => !toKeys.has(String(x).toLowerCase())),
       // Builder campaigns: someone without a name means a group greeting, not "Dear … and Board"
       greetNames: entries.map(p => raw.variety === "more" && !p.greet_as && !p.name ? "" : greetName(p)),
     };
@@ -398,11 +400,12 @@ ${f.options.map(o => typeof o === "object" ? `                <option value="${e
     footer_html: footer ? `<footer class="wrap site-foot">${footer}</footer>\n` : "",
     fine_print: fine,
   };
-  let html = tpl.replace(/\{\{(\w+)\}\}/g, (m, k) => { if (!(k in slots)) throw new Error(`Template slot ${m} has no value`); return slots[k]; });
+  // The template is split at the script's place first, so campaign text containing the marker can't move it
+  const fill = (part) => part.replace(/\{\{(\w+)\}\}/g, (m, k) => { if (!Object.hasOwn(slots, k)) throw new Error(`Template slot ${m} has no value`); return slots[k]; });
+  const [before, after] = tpl.split("/*@@RUNTIME@@*/");
   // JSON inside <script>: escape "<" so no content string can close the tag
   const json = JSON.stringify(runtimeData(raw)).replace(/</g, "\\u003c");
   const js = runtime.replace("/*@@CAMPAIGN@@*/null", () => json);
-  html = html.replace("/*@@RUNTIME@@*/", () => js);
-  return html;
+  return fill(before) + js + fill(after);
 }
 

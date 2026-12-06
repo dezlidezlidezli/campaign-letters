@@ -42,6 +42,7 @@ const builderAt = (step, extra = async () => {}) => async (page, ctx) => {
 
 for (const scheme of ["light", "dark"]) {
   await audit("Landing page", async (p) => { await p.goto(BASE + "/"); }, { scheme });
+  await audit("Privacy page", async (p) => { await p.goto(BASE + "/privacy/"); }, { scheme });
   await audit("Start (empty)", async (p) => { await p.goto(BASE + "/build/"); }, { scheme });
   for (const [i, name] of ["Start", "Your material", "Shape the letter", "Write and check", "Recipients", "Design and publish"].entries())
     await audit(name, builderAt(i, async (p) => { if (i === 2) await p.click('[data-unok="who"]').catch(() => {}); }), { scheme });

@@ -9,7 +9,7 @@
     "bundle": "node tools/bundle.js",
     "dev": "node tools/bundle.js && wrangler dev",
     "deploy": "node tools/bundle.js && wrangler deploy",
-    "test": "node tools/bundle.js && node tools/check.js save-our-midsems && node tests/visual-security.mjs && node tests/publish-mock.mjs",
+    "test": "node tools/bundle.js && node tools/check.js save-our-midsems && node tests/visual-security.mjs && node tests/publish-mock.mjs && node tests/auth-mock.mjs",
     "test:browser": "node tests/dryrun.mjs && node tools/check.js out/dryrun/site && node tests/a11y.mjs",
     "test:letters": "node tests/letter-quality.mjs"
   },
