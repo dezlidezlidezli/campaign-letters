@@ -1,5 +1,6 @@
 // Engine core: validate a campaign and render its page. Pure functions, no file or network access,
 // so the same code runs in Node (tools/), in the browser (the builder) and in the Worker (hosting).
+import { DISPLAY_FONTS } from "./fonts-data.mjs";
 const ADDRESS_STATUSES = ["confirmed", "brief", "guessed", "unrecorded"];
 const LEDGER_STATUSES = ["verified", "brief", "unverified"];
 const FIRST_PERSON = /\b(I|I'm|I've|I'd|[Mm]e|[Mm]y)\b/;
@@ -271,6 +272,11 @@ export const FONTS = {
   friendly:  { name: "Friendly",  family: "Bricolage Grotesque", css: "Bricolage+Grotesque:opsz,wght@12..96,700..800", stack: '"Bricolage Grotesque", "Trebuchet MS", Arial, sans-serif', stretch: "100%", weight: 800, upper: false, leading: ".95", canvas: "800" },
   heavy:     { name: "Heavy",     family: "Anton", css: "Anton", stack: '"Anton", Impact, "Arial Narrow", sans-serif', stretch: "100%", weight: 400, upper: true, leading: ".95", canvas: "400" },
 };
+// The headline font is built into the page itself, so a published page loads nothing from elsewhere
+function fontFace(key) {
+  const f = DISPLAY_FONTS[key] || DISPLAY_FONTS.poster;
+  return `@font-face { font-family: "${f.family}"; font-style: normal; font-weight: ${f.weight};${f.stretch ? ` font-stretch: ${f.stretch};` : ""} font-display: swap; src: url(data:font/woff2;base64,${f.woff2}) format("woff2"); }`;
+}
 export function themeOf(raw) {
   const t = raw.theme || {};
   const font = FONTS[t.font] || FONTS.poster;
@@ -384,7 +390,7 @@ ${f.options.map(o => typeof o === "object" ? `                <option value="${e
     h1_size: (() => { const n = Math.max(...String(raw.headline || raw.title || "").split(/\s+/).map(w => w.length), 1); return n > 7 ? `clamp(1.8rem, ${Math.min(13, 120 / n).toFixed(1)}vw, ${Math.min(7, 90 / n).toFixed(1)}rem)` : "clamp(3.2rem, 13vw, 7rem)"; })(),
     band_dark: T.band === "paper" ? ` --band: #1b1e23; --band-ink: ${raw.colors.accent_dark || "#c9ced8"};` : "",
     color_band: T.band === "paper" ? "#f6f2ea" : raw.colors.band, color_band_ink: T.band === "paper" ? raw.colors.band : raw.colors.band_ink,
-    font_link: esc(`https://fonts.googleapis.com/css2?family=${T.font.css}&display=swap`), display_stack: T.font.stack, radius: T.radius,
+    font_face: fontFace(T.key), display_stack: T.font.stack, radius: T.radius,
     display_stretch: T.font.stretch, display_weight: String(T.font.weight), display_case: T.upper ? "uppercase" : "none", display_leading: T.font.leading, color_accent: raw.colors.accent, color_accent_dark: raw.colors.accent_dark,
     visual_html: vis.html, visual_css: vis.css,
     lead_question: esc(raw.lead.question), lead_aria: esc(raw.lead.aria_label || raw.lead.question),

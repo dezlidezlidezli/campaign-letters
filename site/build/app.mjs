@@ -167,7 +167,7 @@ function writeCheck() {
 const checkOk = () => { if (!lastCheck && writingDone()) { try { writeCheck(); } catch (_) { return false; } } return !!lastCheck && lastCheck.ok; };
 
 const STEPS = [
-  { key: "start", title: "Start", stage: "Add what you have", done: () => !!(S.brief.title && S.profile.groupName && EMAIL_RE.test(S.brief.inbox) && ACCOUNT_RE.test(S.brief.account) && S.brief.accountMade && S.brief.accountChecked === S.brief.account.toLowerCase()) },
+  { key: "start", title: "Start", stage: "Add what you have", done: () => !!(S.brief.title && S.profile.groupName && EMAIL_RE.test(S.brief.inbox) && ACCOUNT_RE.test(S.brief.account)) },
   { key: "material", title: "Your material", stage: "Add what you have", done: () => S.material.points.some(p => p.keep !== false) },
   { key: "plan", title: "Shape the letter", stage: "Shape it", done: planReady },
   { key: "write", title: "Write and check", stage: "Shape it", done: () => writingDone() && S.review.readThrough && checkOk() },
@@ -209,6 +209,11 @@ function go(i) {
 window.addEventListener("hashchange", () => { const k = STEPS.findIndex(x => "#" + x.key === location.hash); if (k >= 0 && k !== S.step) { go.fromHistory = true; try { go(k); } finally { go.fromHistory = false; } } });
 window.addEventListener("popstate", (e) => { const st = e.state && Number.isInteger(e.state.step) ? e.state.step : 0; go.fromHistory = true; try { go(st); } finally { go.fromHistory = false; } });
 // What still needs doing on the current step: [message, selectors to try in order]
+// The GitHub account only has to exist by the time the page is published
+const acctMade = () => !!(S.brief.accountMade && S.brief.accountChecked === S.brief.account.toLowerCase());
+const acctCheckHtml = () => `<div class="row"><button class="btn" data-guide="github">Show me how to make it (5 min)</button>
+  <button class="btn quiet" data-act="checkAccount"${ACCOUNT_RE.test(S.brief.account) ? "" : " disabled"}>I've made it: check on GitHub</button></div>
+  <div id="acct-check" aria-live="polite">${acctMade() ? status("ok", `Found ${esc(S.brief.account)} on GitHub.`) : ""}</div>`;
 function missingHere() {
   const b = S.brief, key = STEPS[S.step].key;
   if (key === "start") {
@@ -288,14 +293,13 @@ const VIEWS = {
         ${field("brief.inbox", "Campaign inbox", { type: "email", hint: "A copy of each letter (Bcc) comes here so you can count them. The page tells writers this.", placeholder: "name@example.org", required: true })}
         <p class="hint req-note">${REQ} Needed to continue</p></div>
         <div class="card"><h2>GitHub account</h2>
-          <p>The page lives on a free GitHub account named after the campaign, so it isn't tied to anyone's personal account and the group keeps it when people move on. Its name is the web address.</p>
+          <p>The page will live on a free GitHub account named after the campaign, so it isn't tied to anyone's personal account and the group keeps it when people move on. Its name is the web address.</p>
           <label class="f"><span>Account name${REQ}</span><span class="prefix"><input type="text" data-bind="brief.account" value="${esc(acct)}" aria-required="true" placeholder="e.g. SaveTheLibrary" autocapitalize="off" spellcheck="false" aria-label="GitHub account name"><span>.github.io</span></span></label>
           <div id="acct-status" aria-live="polite">${acctStatus()}</div>
-          <div class="row"><button class="btn" data-guide="github">Show me how to make it (5 min)</button>
-            <button class="btn quiet" data-act="checkAccount"${ok ? "" : " disabled"}>I've made it: check on GitHub</button></div>
-          <div id="acct-check" aria-live="polite">${S.brief.accountMade && S.brief.accountChecked === acct.toLowerCase() ? status("ok", `Found ${esc(acct)} on GitHub.`) : ""}</div>
+          <p class="hint">You can make it now, or later: it only has to exist before you publish.</p>
+          ${acctCheckHtml()}
         </div>`
-      + nav("Next: your material", STEPS[0].done(), "Fill in the name, group and inbox, and check the account.");
+      + nav("Next: your material", STEPS[0].done(), "Fill in the name, group, inbox and account name.");
   },
   material() {
     const m = S.material, kept = m.points.filter(p => p.keep !== false).length;
@@ -361,7 +365,7 @@ const VIEWS = {
       + (writingDone() ? `<details class="card"><summary><h2>Everything's written</h2><span class="hint">Open to write again</span></summary><div style="margin-top:14px">${writeRound(started, missing)}</div></details>`
         : writeRound(started, missing) + `<div class="card"><h2>What's written so far</h2><ul class="parts">${parts.map(p => `<li class="${p.ok ? "ok" : ""}"><span>${p.ok ? "✓" : "○"}</span>${esc(p.label)}</li>`).join("")}</ul></div>`)
       + checks
-      + nav("Next: recipients", STEPS[3].done(), writingDone() ? "Fix any failed checks, and tick that you've read the letters." : "Finish writing to continue.");
+      + nav("Next: recipients", STEPS[3].done(), writingDone() ? "Fix any failed checks, then tick the box under the letters to say you've read them." : "Finish writing to continue.");
   },
   people() {
     const R = S.recipients, c = ctxOf(S), choices = recipientChoices(R), custom = (R.choices || []).length > 0;
@@ -454,7 +458,7 @@ const VIEWS = {
         <details class="card" open><summary><h2>Before you share the link</h2></summary><ol class="stack" style="padding-left:20px;margin:12px 0 0;gap:10px">
           <li>Open the page on your phone and send a test letter to yourself.</li>
           <li>Check the Bcc copy arrived at <b>${esc(S.brief.inbox || "your campaign inbox")}</b>.</li>
-          <li>File the Bcc copies so you can count letters. In Gmail, filter on <b>Delivered to: ${esc(S.brief.inbox || "your campaign inbox")}</b>. In Outlook, make a rule for messages where your name is not in the To or Cc box. Subject lines are deliberately all different, so recipients can't filter the letters out.</li></ol></details>`
+          <li>File the Bcc copies so you can count letters. In Gmail, filter on <b>Delivered to: ${esc(S.brief.inbox || "your campaign inbox")}</b>. In Outlook, make a rule for messages where your name is not in the To or Cc box. (Subject lines vary from letter to letter, just as they would if each person wrote their own, so filing by subject won't catch them.)</li></ol></details>`
       + nav();
   },
 };
@@ -710,6 +714,11 @@ const AFTER = {
     });
     fit(); document.fonts && document.fonts.ready.then(fit);
     if (S.example) { const a = $("#gh-area"); if (a) a.innerHTML = `<p>This is the example, so publishing is switched off. You can still <button class="linkbtn" data-act="download">download the page</button> to look at it.</p><div class="row"><button class="btn" data-act="leaveExample">Start your own campaign</button></div>`; return; }
+    if (!acctMade()) {
+      const a = $("#gh-area");
+      if (a) a.innerHTML = `<p>Before publishing, make the campaign's GitHub account, <b>${esc(S.brief.account)}</b>, and check it here.</p>` + acctCheckHtml();
+      return;
+    }
     const token = sessionStorage.getItem("gh_token");
     if (!token) {
       try { const c = await (await fetch("/api/config")).json(); if (!c.githubSignIn && !S._ghOff) { S._ghOff = true; if (S.published) { const y = scrollY; render(); scrollTo(0, y); return; } }
@@ -792,7 +801,7 @@ function visualCard() {
   const ideas = [D.visualIdea && !V ? D.visualIdea : "", "A row of boxes, one for each week, with the affected ones highlighted", "One big number in large type, with a short line under it", "A simple before-and-after: two columns side by side"]
     .filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
   const how = (what) => `<ol class="how"><li>Copy the prompt.</li><li>Paste it into Claude or ChatGPT. Free plans work.</li><li>Paste the reply below${what}.</li></ol>`;
-  if (!V) return `<details class="card" id="visual-card"${D.visualIdea ? " open" : ""}><summary><h2>Add your own element</h2><span class="hint">Optional</span></summary>
+  if (!V) return `<details class="card" id="visual-card"><summary><h2>Add your own element</h2><span class="hint">Optional: the page works without one</span></summary>
       <div class="stack" style="margin-top:12px"><p class="hint">Describe something to sit under the headline, like a row of weeks, a big number or a timeline. Your AI builds it to match this page.</p>
       ${field("design.visualIdea", "Describe it", { area: true, placeholder: "e.g. a row of boxes, one for each week, with the affected ones highlighted" })}
       <div class="row idea-chips">${ideas.map(t => `<button class="chip-btn" data-act="visualIdea" data-text="${esc(t)}">${esc(t)}</button>`).join("")}</div>
@@ -966,7 +975,7 @@ const ACTIONS = {
       const r = await fetch("https://api.github.com/users/" + encodeURIComponent(a), { headers: { accept: "application/vnd.github+json" } });
       if (r.status === 404) { S.brief.accountMade = false; out.innerHTML = status("bad", `GitHub has no account called ${esc(a)} yet.`, [], "<p>Finish creating it (the guide shows how), check the spelling, then try again. New accounts can take a minute to appear.</p>"); }
       else if (r.ok) { const u = await r.json(); if (S.brief.account.trim().toLowerCase() !== a.toLowerCase()) return;   // the name changed while checking
-        S.brief.accountMade = true; S.brief.accountChecked = u.login.toLowerCase(); S.brief.account = u.login; out.innerHTML = status("ok", `Found ${esc(u.login)} on GitHub.`); }
+        S.brief.accountMade = true; S.brief.accountChecked = u.login.toLowerCase(); S.brief.account = u.login; out.innerHTML = status("ok", `Found ${esc(u.login)} on GitHub.`); save(); if (STEPS[S.step].key === "publish") { const y = scrollY; render(); scrollTo(0, y); } else renderNav(); }
       else if (r.status === 403 || r.status === 429) { out.innerHTML = status("warn", "GitHub is limiting checks from this network right now. Wait a few minutes and try again."); return; }
       else throw new Error(String(r.status));
     } catch (_) { out.innerHTML = status("warn", "Couldn't reach GitHub to check. Are you online?"); return; }
