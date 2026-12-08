@@ -60,6 +60,8 @@ await next();
 /* 2. Material */
 ok((await h1()) === "Add your material", "material step");
 await page.setInputFiles("#files", path.join(FIX, "provost-email.txt")); await page.waitForTimeout(800);
+ok(await page.isVisible(".pick [data-edit]"), "found points show straight after the first file");
+await page.click("#drop summary");
 await page.fill("#pasteText", read("survey.txt")); await page.click('[data-act="addText"]'); await page.waitForTimeout(800);
 const points = await page.$$eval(".pick [data-edit]", els => els.map(e => e.textContent));
 ok(points.length >= 15, `${points.length} key points found`);
@@ -84,7 +86,7 @@ await page.click('[data-sel="f1"]'); await page.waitForTimeout(250);
 await page.fill('[data-fieldopts="1"]', "I live off campus | Off-campus students used the library overnight twice as often as college residents, and can't use college study rooms.\nI work while I study | Working students can only study after their shifts, and closing at 10pm cuts them off.");
 await page.click(".poster h1"); await page.waitForTimeout(300);
 await snap("shape-form");
-ok(/Next section to approve \(5 left\)/.test(await page.textContent(".nav")), "the fixed bar says how many sections are left");
+ok(/Next to approve \(5 left\)/.test(await page.textContent(".nav")), "the fixed bar says how many sections are left");
 for (const key of ["who", "facts", "form", "points", "asks"]) { await page.click(`[data-ok="${key}"]`); await page.waitForTimeout(250); }
 ok(/Next: write every version/.test(await page.textContent(".nav")), "once every section is approved, Next moves on");
 await snap("shape-approved");

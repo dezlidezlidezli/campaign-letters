@@ -128,7 +128,7 @@ function composeLetter(C, seed, v) {
   // Builder campaigns: sometimes the paragraph starts like one version and carries on like another, so a pile of
   // letters doesn't repeat whole paragraphs. Only when the borrowed sentences stand on their own and don't repeat.
   if (MORE && A && primaryList.length > 1 && chance("p-mix-" + A.id, 0.5)) {
-    const sents = (t) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const sents = (t) => t.replace(/([.!?])\s+/g, "$1\u0001").split("\u0001").filter(Boolean);
     const first = sents(primaryChosen)[0];
     const other = pick("p-mix-from-" + A.id, primaryList.filter(t => t !== primaryChosen));
     const rest = sents(other).slice(1);
@@ -182,7 +182,7 @@ function composeLetter(C, seed, v) {
   if (MORE && !forOther) {
     // Builder campaigns: each of the writer's other ticks is told in a whole "I…" sentence the AI wrote for it,
     // rather than short phrases joined after a lead-in ("Most weeks I have to … and …")
-    const already = (topic + " " + primaryChosen).split(/(?<=[.!?])\s+/);
+    const already = (topic + " " + primaryChosen).replace(/([.!?])\s+/g, "$1\u0001").split("\u0001");
     const close = (a, b) => { const x = wset(a), y = wset(b); return x.size >= 3 && [...x].filter(w => y.has(w)).length / x.size >= 0.6; };
     const mine = shuffled(useArgs.filter(id => id !== primaryId).map(id => ARGS.find(x => x.id === id)).filter(Boolean), "own-order")
       .map(a => { const fp = (a.secondary || []).filter(t => FP.test(t) && !already.some(b => close(t, b))); return fp.length ? pick("own-" + a.id, fp) : ""; }).filter(Boolean);
@@ -234,7 +234,7 @@ function composeLetter(C, seed, v) {
   }
   if (MORE) {
     // A supporting point that most of its wordings repeat a sentence already in this letter is left out
-    const said = [topic, primaryP, useP, ...inPs, ...identPs].join(" ").split(/(?<=[.!?])\s+/).filter(t => wset(t).size >= 3);
+    const said = [topic, primaryP, useP, ...inPs, ...identPs].join(" ").replace(/([.!?])\s+/g, "$1\u0001").split("\u0001").filter(t => wset(t).size >= 3);
     const strong = (a, b) => { const x = wset(a), y = wset(b); return [...x].filter(w => y.has(w)).length / Math.max(1, Math.min(x.size, y.size)) >= 0.6; };
     secs = secs.filter(i => C.always.includes(i.id) || (forOtherEarly && useArgs.includes(i.id)) || !(i.secondary || []).some(v => said.some(t => strong(v, t))));
   }
@@ -314,8 +314,8 @@ function composeLetter(C, seed, v) {
     if (MORE) {
       const said = gen.filter(Boolean).join(" ");
       const firstWords = (t) => String(t).split(/\s+/).slice(0, 3).join(" ").toLowerCase();
-      const starts = new Set(said.split(/(?<=[.!?])\s+/).map(firstWords));
-      const ok = pool.filter(c => !(/\breply\b/i.test(said) && /\breply\b/i.test(c)) && !c.split(/(?<=[.!?])\s+/).some(x => starts.has(firstWords(x))) && !(/\bI hope\b/.test(said) && /\bI hope\b/.test(c)));
+      const starts = new Set(said.replace(/([.!?])\s+/g, "$1\u0001").split("\u0001").map(firstWords));
+      const ok = pool.filter(c => !(/\breply\b/i.test(said) && /\breply\b/i.test(c)) && !c.replace(/([.!?])\s+/g, "$1\u0001").split("\u0001").some(x => starts.has(firstWords(x))) && !(/\bI hope\b/.test(said) && /\bI hope\b/.test(c)));
       if (ok.length) pool = ok;
     }
     gen.push(pick(shape === "short" || shape === "brief" ? "closeS" : "close", pool));
@@ -331,7 +331,7 @@ function composeLetter(C, seed, v) {
   // "60 minutes" and "60-minute" are the same figure
   const figs = (x) => (x.match(FIG) || []).map(f => f.toLowerCase().replace(/[\s-]+/g, "").replace(/s$/, ""));
   const dedupe = (para, isAsk = false) => para.split("\n").map(line => {
-    const kept = line.split(/(?<=[.!?;])\s+/).filter(x => {
+    const kept = line.replace(/([.!?;])\s+/g, "$1\u0001").split("\u0001").filter(x => {
       const k = norm(x); if (k.length < 25) return true; if (seen.has(k)) return false;
       if (MORE) {
         const f = figs(x); if (!isAsk && f.length && f.every(n => figures.has(n))) return false;

@@ -32,7 +32,8 @@ export async function drawPreview(raw) {
   lines.forEach((l, i) => g.fillText(l, X - size * 0.02, 44 + i * size * (T.upper ? 0.86 : 0.98)));
 
   g.font = `500 40px "Archivo", Arial, sans-serif`; g.textBaseline = "alphabetic";
-  g.fillText(raw.og_tagline || "", X, tagY, maxW);
+  const tag = String(raw.og_tagline || "").trim();
+  g.fillText(tag.toLowerCase() === String(raw.headline || raw.title || "").trim().toLowerCase() ? "" : tag, X, tagY, maxW);
 
   if (strip) {
     const cells = strip.cells.map(x => typeof x === "object" ? x : { label: String(x) });

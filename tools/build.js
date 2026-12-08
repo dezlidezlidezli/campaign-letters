@@ -27,7 +27,7 @@ async function build(slug, { image = true, quiet = false } = {}) {
   if (image) {
     const { makeOgImage } = require("./og");
     const r = await makeOgImage(raw, path.join(dir, "og-image.png"));
-    if (!r.fontOk) console.warn("  warning: Archivo didn't load for the preview image (offline?); it used a fallback font");
+    if (!r.fontOk) console.warn("  warning: Archivo didn't load for the preview image; it used a fallback font");
     log(`  built ${path.relative(ROOT, path.join(dir, "og-image.png"))} (headline ${r.size}px)`);
   }
   return { raw, html, dir };

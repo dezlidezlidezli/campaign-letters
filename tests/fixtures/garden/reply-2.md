@@ -1,7 +1,7 @@
 ```yaml
 page:
   description: "The Board has decided not to renew the Ashgrove Community Garden's licence, which ends on 31 May 2027. Send a short personal letter before the Board's 18 March meeting."
-  og_tagline: "Keep Ashgrove Growing"
+  og_tagline: "Pause the decision. Meet the garden."
   share_text: "The Board plans to end the garden's licence for new homes, and plot holders were not asked. Please add your letter:"
 tails:
   - "That is what my plot means to me."

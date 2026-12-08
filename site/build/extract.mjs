@@ -131,7 +131,7 @@ export function splitSentences(text) {
   return joined
     // Headings: short, no closing punctuation, no figures
     .filter(b => /[.!?;:"”)]$/.test(b) || /\d/.test(b) || b.length > 90)
-    .flatMap(b => b.startsWith(KEEP) ? [b.slice(1)] : b.replace(/\s+/g, " ").split(/(?<=[.!?])\s+(?=[A-Z0-9"“($])/))
+    .flatMap(b => b.startsWith(KEEP) ? [b.slice(1)] : b.replace(/\s+/g, " ").replace(/([.!?])\s+(?=[A-Z0-9"“($])/g, "$1\u0001").split("\u0001"))
     .map(s => s.trim()).filter(s => s.length >= 25 && s.length <= 400 && /[a-z]/.test(s));
 }
 
@@ -161,6 +161,10 @@ export function rankSentences(sentences, max = 15) {
     if (/\b(is committed to|will (deliver|work collaboratively)|sets out the strategic|applies to all|will be reviewed|next review|should be read in conjunction)\b/i.test(s)) w *= 0.4;   // policy boilerplate
     if (/\b(cuts?|cutting|lose|losing|positions|jobs|redundan|ratio|per week|per night|increas|rise|withdrawn|clos)/i.test(s) && /\d/.test(s)) w *= 1.5;  // concrete losses
     if (/^(questions|enquiries|for more information|contact|if you have questions)\b|can be (directed|sent|contacted)/i.test(s)) w *= 0.3;           // contact lines
+    if (/\b(elderly|older (people|residents)|children|kids|bab(y|ies)|famil(y|ies)|disab|wheelchair|carers?|vulnerable|patients|pupils|school|class(es)?|community|volunteers?)\b/i.test(s)) w *= 1.6;   // the people affected
+    if (/\b(survey|report|study|petition|data|figures)\b/i.test(s)) w *= 1.7;                                                                  // evidence
+    if (/^(someone|somebody|people are saying|apparently)\b|\brumou?rs?\b|\b(i|we|someone) heard\b/i.test(s)) w *= 0.25;                     // hearsay
+    if (/^(present|apologies|attendees|attendance|chair(ed)?|minutes|agenda|item \d)\b\s*[:\-]/i.test(s)) w *= 0.3;                          // meeting-minutes boilerplate
     if (/^[A-Z][a-z]+: [a-z]/.test(s) || /\b(lol|tmrw|omg)\b|!!|\?\?/i.test(s)) w *= 0.4;                                                         // chat messages
     return w;
   };
@@ -203,10 +207,13 @@ export function specifics(text) {
 // Short material: every sentence, in order, with the strongest ticked. Long material: the top 40.
 export function digest(text) {
   const sentences = splitSentences(text);
-  // Tick the strongest: up to 18, and never more than about 60% of short material
-  const top = new Set(rankSentences(sentences, Math.min(18, Math.ceil(sentences.length * 0.6))));
+  // Tick a first pass: up to 18, and never more than about 70% of short material
+  const top = new Set(rankSentences(sentences, Math.min(18, Math.ceil(sentences.length * (sentences.length <= 12 ? 0.8 : 0.7)))));
   // Anything saying people weren't asked or consulted is always ticked: it's usually the heart of a campaign
   sentences.filter(t => CONSULT.test(t) && !/check (whether|if)/i.test(t)).forEach(t => top.add(t));
+  // A sentence that only makes sense after the one before it ("Letters should say so", "This means…") goes with it
+  const leansBack = (t) => /^(this|that|it|these|those|so|which|letters should say so)\b/i.test(t) || /\bsay so\b/i.test(t);
+  sentences.forEach((t, i) => { if (i && leansBack(t) && (top.has(t) || top.has(sentences[i - 1]))) { top.add(t); top.add(sentences[i - 1]); } });
   const shown = sentences.length <= 40 ? sentences : rankSentences(sentences, 40);
   return { points: shown.map(t => ({ text: t, keep: top.has(t) })), phrases: keyPhrases(text), ...specifics(text), sentenceCount: sentences.length };
 }

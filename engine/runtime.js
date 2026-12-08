@@ -32,15 +32,22 @@
 
   /* ===== Short address lists: first two, then "and N more" (tap to show all) ===== */
   const expanded = { oTo: false, oCc: false };
+  // Long addresses may wrap after "@" or a dot, never in the middle of a name
+  function addrsInto(el, list) {
+    list.forEach(function (a, i) {
+      if (i) el.append(", ");
+      String(a).replace(/([@.])/g, "$1\n").split("\n").forEach(function (part, j) { if (j) el.append(document.createElement("wbr")); el.append(part); });
+    });
+  }
   function showAddrs(el, list) {
     el.textContent = "";
-    if (list.length <= 3 || expanded[el.id]) { el.textContent = list.join(", "); return; }
-    el.append(list.slice(0, 2).join(", ") + " and ");
+    if (list.length <= 3 || expanded[el.id]) { addrsInto(el, list); return; }
+    addrsInto(el, list.slice(0, 2)); el.append(" and ");
     const more = document.createElement("button");
     more.type = "button";
     more.className = "more-addrs";
     more.textContent = `${list.length - 2} more`;
-    more.addEventListener("click", () => { expanded[el.id] = true; el.textContent = list.join(", "); });
+    more.addEventListener("click", () => { expanded[el.id] = true; el.textContent = ""; addrsInto(el, list); });
     el.append(more);
   }
 
@@ -94,7 +101,7 @@
   function fallbackCopy(text) {
     const ta = document.createElement("textarea");
     ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
+    document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, ta.value.length); } catch (_) {}
     let ok = false; try { ok = document.execCommand("copy"); } catch (_) {}
     ta.remove(); return ok;
   }

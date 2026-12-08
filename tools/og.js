@@ -1,13 +1,26 @@
 // Draws the 1200x630 link-preview image from the campaign's title, tagline, colours and visual,
 // by rendering an HTML card in headless Chrome and screenshotting it.
 const { esc, visualHtml } = require("./lib");
+const fs = require("fs"), path = require("path");
+
+// The builder's own copy of Archivo (both subsets, so macrons like ā draw too): no network needed
+const ARCHIVO_RANGES = {
+  "latin-ext": "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF",
+  "latin": "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+};
+function archivoFace() {
+  return Object.keys(ARCHIVO_RANGES).map(sub => {
+    const b64 = fs.readFileSync(path.join(__dirname, "..", "site", "fonts", `archivo-${sub}.woff2`)).toString("base64");
+    return `@font-face { font-family: "Archivo"; font-style: normal; font-weight: 500 900; font-stretch: 62% 100%; font-display: block; src: url(data:font/woff2;base64,${b64}) format("woff2"); unicode-range: ${ARCHIVO_RANGES[sub]}; }`;
+  }).join("\n");
+}
 
 function cardHtml(raw) {
   const vis = visualHtml(raw.visual);
   const c = raw.colors;
   return `<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,500..900&display=block">
 <style>
+  ${archivoFace()}
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
   body { background: ${c.band}; color: ${c.band_ink}; font-family: "Archivo", "Arial Narrow", Arial, sans-serif;

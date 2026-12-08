@@ -144,7 +144,7 @@ const SECTIONS = [
   { key: "who", title: "Who's writing, and to whom" },
   { key: "facts", title: "Facts the letters may use" },
   { key: "form", title: "The form" },
-  { key: "points", title: "Points every letter makes" },
+  { key: "points", title: "Points the letters make" },
   { key: "asks", title: "What the letters ask for" },
 ];
 const sectionsLeft = () => S.plan ? SECTIONS.filter(x => !(S.plan.ok || {})[x.key]) : SECTIONS;
@@ -167,7 +167,7 @@ function writeCheck() {
 const checkOk = () => { if (!lastCheck && writingDone()) { try { writeCheck(); } catch (_) { return false; } } return !!lastCheck && lastCheck.ok; };
 
 const STEPS = [
-  { key: "start", title: "Start", stage: "Add what you have", done: () => !!(S.brief.title && S.profile.groupName && EMAIL_RE.test(S.brief.inbox) && ACCOUNT_RE.test(S.brief.account)) },
+  { key: "start", title: "Start", stage: "Add what you have", done: () => !!(S.brief.title && S.profile.groupName && EMAIL_RE.test(S.brief.inbox)) },
   { key: "material", title: "Your material", stage: "Add what you have", done: () => S.material.points.some(p => p.keep !== false) },
   { key: "plan", title: "Shape the letter", stage: "Shape it", done: planReady },
   { key: "write", title: "Write and check", stage: "Shape it", done: () => writingDone() && S.review.readThrough && checkOk() },
@@ -177,6 +177,8 @@ const STEPS = [
 
 function renderNav() {
   let stage = "";
+  const sc = $("#step-count");
+  if (sc) sc.innerHTML = `<span>Step ${S.step + 1} of ${STEPS.length}</span><span class="bar-track"><span style="width:${Math.round((S.step + 1) / STEPS.length * 100)}%"></span></span>`;
   $("#steps").innerHTML = STEPS.map((st, i) => {
     const head = st.stage !== stage ? `<li class="stage">${(stage = st.stage)}</li>` : "";
     return `${head}<li><a href="#" data-go="${i}" style="--step:var(--c${i + 1})" class="${st.done() ? "done" : ""}"${i === S.step ? ' aria-current="step"' : ""}>${st.title}</a></li>`;
@@ -184,14 +186,21 @@ function renderNav() {
     + (liveChanged() ? `<li class="side"><button class="linkbtn live-note" data-go="${STEPS.length - 1}">Your live page is out of date. Update it</button></li>` : "")
     + `<li class="side"><span class="hint">Your work saves in this browser as you go.</span><button class="linkbtn" data-act="backup">Download a backup file</button><button class="linkbtn quiet-link" data-act="restore">Open a backup file</button><button class="linkbtn quiet-link" data-act="reset">Start again</button></li>`;
 }
+// Text boxes grow to show everything in them (paste boxes keep their own scroll)
+function fitBox(ta) { if (ta.classList.contains("paste") || !ta.value || !ta.offsetParent) return; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 640) + "px"; }
+function fitAll() { document.querySelectorAll("#panel textarea").forEach(fitBox); }
+document.addEventListener("toggle", (e) => { if (e.target.open) e.target.querySelectorAll("textarea").forEach(fitBox); }, true);
+let fitT; addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(fitAll, 150); });
 function render() {
   renderNav();
   const st = STEPS[S.step];
   document.documentElement.style.setProperty("--step", `var(--c${S.step + 1})`);
   $("#panel").innerHTML = (S.example ? `<div class="example-bar"><span>You're trying the example campaign. Some steps are already filled in.</span><button class="linkbtn" data-act="leaveExample">Start your own</button></div>` : "")
-    + (exampleBusy ? `<div class="card example-loading" role="status"><p>Reading the example reply…</p></div>` : "") + VIEWS[st.key]();
+    + (exampleBusy ? `<div class="card example-loading" role="status"><p>Reading the example reply…</p></div>` : "") + VIEWS[st.key]()
+    + `<div class="mob-tools"><span class="hint">Your work saves in this browser as you go.</span><button class="linkbtn" data-act="backup">Download a backup file</button><button class="linkbtn quiet-link" data-act="restore">Open a backup file</button><button class="linkbtn quiet-link" data-act="reset">Start again</button></div>`;
   $("#panel").classList.toggle("example-busy", exampleBusy);
   AFTER[st.key] && AFTER[st.key]();
+  fitAll();
   const cur = document.querySelector('.steps [aria-current="step"]');
   if (cur && window.innerWidth < 860) cur.scrollIntoView({ inline: "center", block: "nearest" });
   save();
@@ -211,7 +220,7 @@ window.addEventListener("popstate", (e) => { const st = e.state && Number.isInte
 // What still needs doing on the current step: [message, selectors to try in order]
 // The GitHub account only has to exist by the time the page is published
 const acctMade = () => !!(S.brief.accountMade && S.brief.accountChecked === S.brief.account.toLowerCase());
-const acctCheckHtml = () => `<div class="row"><button class="btn" data-guide="github">Show me how to make it (5 min)</button>
+const acctCheckHtml = () => `<div class="row"><button class="btn${STEPS[S.step].key === "start" ? " quiet" : ""}" data-guide="github">Show me how to make it (5 min)</button>
   <button class="btn quiet" data-act="checkAccount"${ACCOUNT_RE.test(S.brief.account) ? "" : " disabled"}>I've made it: check on GitHub</button></div>
   <div id="acct-check" aria-live="polite">${acctMade() ? status("ok", `Found ${esc(S.brief.account)} on GitHub.`) : ""}</div>`;
 function missingHere() {
@@ -220,8 +229,7 @@ function missingHere() {
     if (!b.title) return ["Give the campaign a name", ['[data-bind="brief.title"]']];
     if (!S.profile.groupName) return ["Add your group's name", ['[data-bind="profile.groupName"]']];
     if (!EMAIL_RE.test(b.inbox)) return ["Add an email inbox for the copies", ['[data-bind="brief.inbox"]']];
-    if (!ACCOUNT_RE.test(b.account)) return ["Type the GitHub account name", ['[data-bind="brief.account"]']];
-    return ["Make the GitHub account, then press check", ['[data-act="checkAccount"]']];
+    return ["", []];
   }
   if (key === "material") return ["Drop in a file or paste some text", ["#drop"]];
   if (key === "plan") {
@@ -254,7 +262,7 @@ function showMissing() {
   if (el.matches("input, textarea")) el.focus({ preventScroll: true });
 }
 const head = (_, title, intro) => `<div class="poster"><h1>${title}</h1>${intro ? `<p>${intro}</p>` : ""}</div>`;
-const nav = (nextLabel = "Next", nextOk = true, why = "", nextAct = "") => `<div class="nav">${S.step ? `<button class="btn quiet" data-go="${S.step - 1}">Back</button>` : "<span></span>"}${S.step < STEPS.length - 1 ? `<span class="row">${!nextOk && why ? `<span class="hint">${why}</span>` : ""}<button class="btn" ${nextAct ? `data-act="${nextAct}"` : `data-go="${S.step + 1}"`}${nextOk || nextAct ? "" : ' aria-disabled="true"'}>${nextLabel}</button></span>` : ""}</div>`;
+const nav = (nextLabel = "Next", nextOk = true, why = "", nextAct = "") => `<div class="nav${S.step < STEPS.length - 1 ? "" : " back-only"}">${S.step ? `<button class="btn quiet" data-go="${S.step - 1}">Back</button>` : "<span></span>"}${S.step < STEPS.length - 1 ? `<span class="row">${!nextOk && why ? `<span class="hint">${why}</span>` : ""}<button class="btn" ${nextAct ? `data-act="${nextAct}"` : `data-go="${S.step + 1}"`}${nextOk || nextAct ? "" : ' aria-disabled="true"'}>${nextLabel}</button></span>` : ""}</div>`;
 const stepOf = (key) => STEPS.findIndex(s => s.key === key);
 
 /* ---------- The copy → paste card used by both prompts ---------- */
@@ -264,14 +272,14 @@ function round({ key, title, intro, prompt, freshChat = false, resultHtml = "" }
     <section><h2 class="sub">${title}</h2>
       ${intro ? `<p class="hint">${intro}</p>` : ""}
       <ol class="how"><li>Copy the prompt.</li><li>Paste it into ${freshChat ? "a new chat in " : ""}Claude or ChatGPT. Free plans work.</li><li>Paste the whole reply below.</li></ol>
-      <div class="row"><button class="btn" data-copy-prompt="${key}">Copy prompt</button>
+      <div class="row"><button class="btn${S.example && EXAMPLE_REPLIES[key] ? " quiet" : ""}" data-copy-prompt="${key}">Copy prompt</button>
         <a class="btn quiet sm" href="https://claude.ai/new" target="_blank" rel="noopener">Open Claude</a>
         <a class="btn quiet sm" href="https://chatgpt.com/" target="_blank" rel="noopener">Open ChatGPT</a>
-        ${size > PROMPT_LIMIT ? `<span class="meter">Long for a free plan. Untick some key points.</span>` : ""}</div>
+        ${size > PROMPT_LIMIT ? `<span class="meter">This is a long prompt. If the chat says it's too long, ${key === "review" ? "try it in Claude, which takes longer messages" : "untick a few key points on the Your material step and copy it again"}.</span>` : ""}</div>
     </section>
     <section><label class="f">Reply
       <textarea class="paste" data-paste="${key}" placeholder="Paste the whole reply here.">${esc(S.pastes[key] || "")}</textarea></label>
-      ${S.example && EXAMPLE_REPLIES[key] ? `<div class="row"><button class="btn quiet sm" data-act="exampleReply" data-key="${key}">Use the example reply</button><span class="hint">${key === "write" ? "It comes in three parts, as long replies often do. " : ""}In your own campaign, this comes from your chat.</span></div>` : ""}
+      ${S.example && EXAMPLE_REPLIES[key] ? `<div class="row"><button class="btn" data-act="exampleReply" data-key="${key}">Use the example reply</button><span class="hint">${key === "write" ? "This pastes three parts one after another, the way a long reply often arrives. " : ""}In your own campaign, this comes from your chat.</span></div>` : ""}
       <div data-result="${key}">${resultHtml}</div>
     </section></div>`;
 }
@@ -294,26 +302,31 @@ const VIEWS = {
         <p class="hint req-note">${REQ} Needed to continue</p></div>
         <div class="card"><h2>GitHub account</h2>
           <p>The page will live on a free GitHub account named after the campaign, so it isn't tied to anyone's personal account and the group keeps it when people move on. Its name is the web address.</p>
-          <label class="f"><span>Account name${REQ}</span><span class="prefix"><input type="text" data-bind="brief.account" value="${esc(acct)}" aria-required="true" placeholder="e.g. SaveTheLibrary" autocapitalize="off" spellcheck="false" aria-label="GitHub account name"><span>.github.io</span></span></label>
+          <label class="f"><span>Account name</span><span class="prefix"><input type="text" data-bind="brief.account" value="${esc(acct)}" placeholder="e.g. SaveTheLibrary" autocapitalize="off" spellcheck="false" aria-label="GitHub account name"><span>.github.io</span></span></label>
           <div id="acct-status" aria-live="polite">${acctStatus()}</div>
-          <p class="hint">You can make it now, or later: it only has to exist before you publish.</p>
+          <p class="hint">You can choose the name and make the account now, or leave it until you publish.</p>
           ${acctCheckHtml()}
         </div>`
-      + nav("Next: your material", STEPS[0].done(), "Fill in the name, group, inbox and account name.");
+      + nav("Next: your material", STEPS[0].done(), "Fill in the name, group and inbox.");
   },
   material() {
     const m = S.material, kept = m.points.filter(p => p.keep !== false).length;
-    return head("", "Add your material", "Your files stay in this browser. You choose what goes to your AI.")
-      + `<div class="drop" id="drop"><h2 class="sub">Drop files here</h2><p class="hint">PDF, Word (.docx), text or web pages.</p>
-          <label class="btn quiet sm">Choose files<input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md,.html,.htm,.eml,.csv,text/*" hidden></label>
-          ${m.sources.length ? `<p class="hint">Read: ${m.sources.map(s => esc(s.name)).join(", ")}</p>` : ""}</div>
-        <div class="card"><label class="f">Or paste text<textarea id="pasteText" placeholder="Paste an email, a statement, meeting notes…"></textarea></label>
-          <div class="row"><button class="btn quiet sm" data-act="addText">Add this text</button></div></div>
-        <div id="mat-status" aria-live="polite"></div>
-        ${m.points.length ? `<details class="card"${S._openPoints ? " open" : ""}><summary><h2>${m.points.length} key points found</h2><span class="hint">${kept} ticked to use. Open to review.</span></summary>
-          <div class="stack" style="margin-top:12px"><p class="hint">The strongest are ticked. Untick anything wrong or private; tick anything important that was missed. Click a point to edit it.</p>
+    const adders = `<div class="${m.points.length ? "stack" : "card"}"><label class="f">Or paste text<textarea id="pasteText" placeholder="Paste an email, a statement, meeting notes…"></textarea></label>
+          <div class="row"><button class="btn quiet sm" data-act="addText">Add this text</button></div></div>`;
+    const dropBody = `<p class="hint">PDF, Word (.docx), text or web pages.</p>
+          <label class="btn quiet sm">Choose files<input type="file" id="files" multiple accept=".pdf,.docx,.txt,.md,.html,.htm,.eml,.csv,text/*" hidden></label>`;
+    const read = m.sources.length ? `Read: ${m.sources.map(s => esc(s.name)).join(", ")}` : "";
+    const points = m.points.length ? `<div class="card"><h2>${m.points.length} key points found</h2>
+          <p class="hint">The builder made a first pass and ticked ${kept} to send to your AI. It can't tell what matters most to your group: untick anything wrong, private or just hearsay, and tick anything important it missed. Click a point to edit it.</p>
           <div class="picks">${m.points.map((p, i) => `<label class="pick"><input type="checkbox" data-bind="material.points.${i}.keep" ${p.keep !== false ? "checked" : ""}><span contenteditable="true" data-edit="material.points.${i}.text">${esc(p.text)}</span></label>`).join("")}</div>
-          <div class="row"><input type="text" id="ownPoint" aria-label="A point of your own" placeholder="Add a point of your own" style="flex:1;min-width:220px"><button class="btn quiet sm" data-act="addPoint">Add</button></div></div></details>` : ""}
+          <div class="row"><input type="text" id="ownPoint" aria-label="A point of your own" placeholder="Add a point of your own" style="flex:1;min-width:220px"><button class="btn quiet sm" data-act="addPoint">Add</button></div></div>` : "";
+    return head("", "Add your material", "Your files stay in this browser. You choose what goes to your AI.")
+      + `<div id="mat-status" aria-live="polite"></div>`
+      + (m.points.length
+        ? points + `<details class="card" id="drop"><summary><h2>Add more material</h2><span class="hint">${read || "Drop files here or paste text"}</span></summary>
+          <div class="stack" style="margin-top:12px">${dropBody}${adders}</div></details>`
+        : `<div class="drop" id="drop"><h2 class="sub">Drop files here</h2>${dropBody}${read ? `<p class="hint">${read}</p>` : ""}</div>${adders}`)
+      + `
         <details class="card"><summary><h2>Anything to add or avoid?</h2><span class="hint">Optional</span></summary>
           <div class="stack" style="margin-top:12px">${field("brief.notes", "Anything else worth knowing", { area: true, placeholder: "e.g. The decision is made at a meeting next month. We want it paused until people are asked." })}
           ${field("brief.doNotMention", "Names or groups the letters should never mention", { linesMode: true, hint: "One per line, for example a staff member you don't want blamed." })}</div></details>`
@@ -332,7 +345,7 @@ const VIEWS = {
     return head("", "Shape the letter", "Get a suggestion, then go through it section by section. You can change anything before you approve it.")
       + round({ key: "plan", title: S.plan ? "Your AI's suggestion" : "Get a suggestion", prompt: planPrompt(S), resultHtml: S.plan ? status("ok", "Go through each section below. Approve it when it looks right.") : "" })
       + (S.plan ? planEditor(S.plan) : "")
-      + (S.plan && left ? nav(`Next section to approve (${left} left)`, true, "", "nextSection") : nav("Next: write every version", planReady(), "Get a suggestion and approve it to continue."));
+      + (S.plan && left ? nav(`Next to approve (${left} left)`, true, "", "nextSection") : nav("Next: write every version", planReady(), "Get a suggestion and approve it to continue."));
   },
   write() {
     if (!planReady()) return head("", "Write and check", "Your AI writes every version of the letter. You read a few before going on.") + status("warn", "Approve the letter's shape first.") + nav();
@@ -347,8 +360,7 @@ const VIEWS = {
       HANDLERS.review = (d) => { takeFindings(d); return { problems: [] }; };
       const open = S.review.findings.filter(f => f.state === "open");
       checks = checksCard(lastCheck)
-        + `<div class="card"><h2>Read it like a recipient</h2><p class="hint">Four of the letters people could send. Read them all, as the person receiving them would.</p>${(lastCheck.samples || []).length ? `<div class="letters">${lastCheck.samples.map(L => `<div class="letter"><b>${esc(L.subject)}</b>${esc(L.body)}</div>`).join("")}</div>` : ""}
-            <label class="pick"><input type="checkbox" data-bind="review.readThrough" ${S.review.readThrough ? "checked" : ""}> I've read these letters and I'm happy to put my group's name behind them</label></div>
+        + `<div class="card"><h2>Read it like a recipient</h2><p class="hint">Four of the letters people could send. Read them all, as the person receiving them would.</p>${(lastCheck.samples || []).length ? `<div class="letters">${lastCheck.samples.map(L => `<div class="letter"><b>${esc(L.subject)}</b>${esc(L.body)}</div>`).join("")}</div>` : ""}</div>
           <details class="card"${S.review.pasted ? " open" : ""}><summary><h2>Get a second opinion</h2><span class="hint">Recommended: another chat checks the letters</span></summary>
             <div class="stack" style="margin-top:14px">
               <p class="hint">A fresh AI that hasn't seen the drafting checks every sentence against your facts and suggests fixes you can accept or ignore.</p>
@@ -359,13 +371,16 @@ const VIEWS = {
               ${S.review.findings.length ? `<div>${S.review.findings.map((f, i) => `<div class="finding">
                 <span class="hint">${esc(f.problem)}</span><div><del>${esc(f.quote)}</del>${f.replacement ? ` → <ins>${esc(f.replacement)}</ins>` : " → <i>remove</i>"}</div>
                 <div class="row">${f.state === "open" ? `<button class="btn sm" data-fix="${i}">Accept</button><button class="btn quiet sm" data-skip="${i}">Keep mine</button>` : `<span class="chip ${f.state === "applied" ? "ok" : ""}">${f.state === "applied" ? "Fixed" : f.state === "missing" ? "Text not found" : "Kept"}</span>`}</div></div>`).join("")}</div>` : ""}
-            </div></details>`;
+            </div></details>
+          <div class="card"><h2>Your sign-off</h2>
+            ${open.length ? status("warn", `${open.length} suggestion${open.length === 1 ? "" : "s"} from the second opinion ${open.length === 1 ? "hasn't" : "haven't"} been looked at yet. Accept or keep each one above before you sign off.`) : ""}
+            <label class="pick"><input type="checkbox" data-bind="review.readThrough" ${S.review.readThrough ? "checked" : ""}> I've read these letters and I'm happy to put my group's name behind them</label></div>`;
     }
     return head("", "Write and check", "Your AI writes every version of the letter. You read a few before going on.")
       + (writingDone() ? `<details class="card"><summary><h2>Everything's written</h2><span class="hint">Open to write again</span></summary><div style="margin-top:14px">${writeRound(started, missing)}</div></details>`
         : writeRound(started, missing) + `<div class="card"><h2>What's written so far</h2><ul class="parts">${parts.map(p => `<li class="${p.ok ? "ok" : ""}"><span>${p.ok ? "✓" : "○"}</span>${esc(p.label)}</li>`).join("")}</ul></div>`)
       + checks
-      + nav("Next: recipients", STEPS[3].done(), writingDone() ? "Fix any failed checks, then tick the box under the letters to say you've read them." : "Finish writing to continue.");
+      + nav("Next: recipients", STEPS[3].done(), writingDone() ? "Fix any failed checks, then tick the sign-off box at the end." : "Finish writing to continue.");
   },
   people() {
     const R = S.recipients, c = ctxOf(S), choices = recipientChoices(R), custom = (R.choices || []).length > 0;
@@ -384,7 +399,7 @@ const VIEWS = {
     }).join("");
     const found = (S.material.emails || []).filter(e => !R.people.some(p => p.to === e || p.cc === e));
     const ch = choices[sel], inChoice = ch ? R.people.filter(p => p.to && !p.exclude && ch.groups.includes(p.groups[0])) : [];
-    const greet = ch ? greetingsFor(R.groups.filter(g => ch.groups.includes(g.id)), c.org)[0] : "";
+    const greet = ch ? greetingsFor(R.groups.filter(g => ch.groups.includes(g.id)), c.org, c.decider)[0] : "";
     const unchecked = R.people.filter(p => (p.to && p.to_status !== "confirmed") || (p.cc && p.cc_status !== "confirmed")).length;
     return head("", "Recipients", "Where someone has an office or shared address, put that in To and their own address in Cc, so letters are read even when they're away. Mark an address as checked once you've seen it on an official page.")
       + `<div class="split">
@@ -422,7 +437,7 @@ const VIEWS = {
     const token = sessionStorage.getItem("gh_token");
     const url = pagesUrl(S.brief.account);
     const opt = (name, value, label) => `<label class="opt"><input type="radio" name="${name}" data-bind="design.${name}" value="${value}" ${String(D[name] ?? "") === String(value) ? "checked" : ""}><span>${label}</span></label>`;
-    return head("", "Design and publish", `Pick a look, check the preview, then publish to ${esc(url)}`)
+    return head("", "Design and publish", `Pick a look, check the preview, then publish${!S.example && ACCOUNT_RE.test(S.brief.account) ? ` to ${esc(url.replace(/^https:\/\//, "").replace(/\/$/, ""))}` : ""}.`)
       + `<div class="designer">
         <div class="stack">
           <div class="card"><h2>Start from a look</h2><p class="hint">Sets colour, type, band and corners in one go. Adjust anything below.</p>
@@ -444,21 +459,21 @@ const VIEWS = {
           ${customiseCard()}
           <div class="card"><h2>Link preview</h2><p class="hint">What people see when the link is shared in a group chat.</p><img class="og" id="og" alt="Link preview image"></div>
         </div>
-        <div class="preview-frame phone" id="pf"><div class="chrome"><i></i><i></i><i></i><span>${esc(raw.site_url.replace(/^https:\/\//, ""))}</span><span style="margin-left:auto" class="row"><button class="btn quiet sm" data-act="darkPreview" aria-pressed="${!!S._pvDark}">${S._pvDark ? "Light" : "Dark"}</button><button class="btn quiet sm" data-act="phone">Phone</button><button class="btn quiet sm" data-act="desktop">Desktop</button></span></div>
+        <div class="preview-frame phone" id="pf"><div class="chrome"><i></i><i></i><i></i><span>${esc(raw.site_url.replace(/^https:\/\//, ""))}</span><span style="margin-left:auto" class="row"><button class="btn quiet sm" data-act="darkPreview" aria-pressed="${!!S._pvDark}">${S._pvDark ? "Light" : "Dark"}</button><button class="btn quiet sm pv-size" data-act="phone">Phone</button><button class="btn quiet sm pv-size" data-act="desktop">Desktop</button></span></div>
           <iframe id="pv" title="Preview of the campaign page" sandbox="allow-scripts"></iframe></div>
       </div>`
       + (res.ok ? "" : status("bad", "Fix these before publishing:", res.sections.filter(s => !s.ok).flatMap(s => s.problems).map(p => typeof p === "string" ? p : p.text).slice(0, 8)))
       + liveCard()
       + readyCard(res, raw)
       + `<div class="card"><h2>Publish with GitHub</h2>
-          <p>Sign in as <b>${esc(S.brief.account)}</b>, the campaign's account, not a personal one.</p>
+          ${!S.example && ACCOUNT_RE.test(S.brief.account) ? `<p>Sign in as <b>${esc(S.brief.account)}</b>, the campaign's account, not a personal one.</p>` : ""}
           <div id="gh-area">${token ? `<p class="hint">Checking who's signed in…</p>` : `<a class="btn" href="/api/auth/start">Sign in with GitHub</a>`}</div>
           <div id="pub-log" aria-live="polite" class="stack">${(ACTIONS._publishLog || []).join("")}</div>
           <p class="hint">Or <button class="linkbtn" data-act="download"${res.ok ? "" : " disabled"}>download the page</button> and upload it yourself (<button class="linkbtn" data-guide="upload">how</button>).${S._downloaded && !S.published ? ` Once it's up, <button class="linkbtn" data-act="markLive">mark it as live</button> so the builder can tell you when it's out of date.` : ""}</p></div>
         <details class="card" open><summary><h2>Before you share the link</h2></summary><ol class="stack" style="padding-left:20px;margin:12px 0 0;gap:10px">
           <li>Open the page on your phone and send a test letter to yourself.</li>
           <li>Check the Bcc copy arrived at <b>${esc(S.brief.inbox || "your campaign inbox")}</b>.</li>
-          <li>File the Bcc copies so you can count letters. In Gmail, filter on <b>Delivered to: ${esc(S.brief.inbox || "your campaign inbox")}</b>. In Outlook, make a rule for messages where your name is not in the To or Cc box. (Subject lines vary from letter to letter, just as they would if each person wrote their own, so filing by subject won't catch them.)</li></ol></details>`
+          <li>File the Bcc copies so you can count letters. In Gmail, make a filter with <b>deliveredto:${esc(S.brief.inbox || "your campaign inbox")}</b> in the "Has the words" box. In Outlook, make a rule for messages where the campaign inbox is not in the To or Cc box. (Subject lines vary from letter to letter, just as they would if each person wrote their own, so filing by subject won't catch them.)</li></ol></details>`
       + nav();
   },
 };
@@ -494,9 +509,9 @@ function personCard(p, i, gi) {
   const stat = (k) => { const ok = p[k + "_status"] === "confirmed"; return `<button type="button" class="addr-check${ok ? " on" : ""}" data-status="${i}.${k}" data-v="${ok ? "guessed" : "confirmed"}" aria-pressed="${ok}">${ok ? "✓ Checked" : "Mark as checked"}</button>`; };
   const R = S.recipients;
   return `<div class="person">
-    <div class="person-who"><input type="text" data-bind="recipients.people.${i}.title" value="${esc(p.title)}" placeholder="Title" aria-label="Title" class="t">
-      <input type="text" data-bind="recipients.people.${i}.name" value="${esc(p.name)}" placeholder="Full name" aria-label="Name">
-      <input type="text" data-bind="recipients.people.${i}.role" value="${esc(p.role)}" placeholder="Role" aria-label="Role"></div>
+    <div class="person-who"><label class="pw t"><span>Title</span><input type="text" data-bind="recipients.people.${i}.title" value="${esc(p.title)}" placeholder="Title"></label>
+      <label class="pw"><span>Name</span><input type="text" data-bind="recipients.people.${i}.name" value="${esc(p.name)}" placeholder="Full name"></label>
+      <label class="pw"><span>Role</span><input type="text" data-bind="recipients.people.${i}.role" value="${esc(p.role)}" placeholder="Role"></label></div>
     <div class="person-addr"><b>To${REQ}</b><input type="email" aria-required="true" data-bind="recipients.people.${i}.to" value="${esc(p.to)}"${(p.to && !EMAIL_RE.test(p.to.trim())) || (!p.to && p.cc) ? ' aria-invalid="true"' : ""} placeholder="name@example.org" aria-label="To address">${p.to ? stat("to") : ""}</div>
     <div class="person-addr"><b>Cc</b><input type="email" data-bind="recipients.people.${i}.cc" value="${esc(p.cc)}"${p.cc && !EMAIL_RE.test(p.cc.trim()) ? ' aria-invalid="true"' : ""} placeholder="their own email (optional)" aria-label="Cc address">${p.cc ? stat("cc") : ""}</div>
     <div class="row person-tools">${R.groups.length > 1 ? `<label class="hint">Move to <select data-group="${i}">${R.groups.map(g => `<option value="${esc(g.id)}"${p.groups[0] === g.id ? " selected" : ""}>${esc(g.label || "(unnamed list)")}</option>`).join("")}</select></label>` : ""}
@@ -527,14 +542,14 @@ function planEditor(P) {
         ${ok ? `<span class="chip ok">Approved</span><button class="linkbtn" data-unok="${key}">Edit</button>` : ""}</div>
       ${ok ? `<p class="sec-sum">${summary}</p>` : body + `<div class="row sec-foot"><button class="btn" data-ok="${key}">Approve this section</button></div>`}</section>`;
   };
-  const keepBox = (path, x, label = "Keep") => `<input type="checkbox" data-bind="${path}.keep" ${x.keep !== false ? "checked" : ""} aria-label="${label}">`;
+  const keepBox = (path, x, label = "Use") => `<label class="hint tick keep"><input type="checkbox" data-bind="${path}.keep" ${x.keep !== false ? "checked" : ""}> ${label}</label>`;
   const item = (path, x, { every = false } = {}) => `<div class="pick col">${keepBox(path, x)}
       <div class="stack" style="gap:6px"><input type="text" data-bind="${path}.label" value="${esc(x.label)}" aria-label="Label">
         <textarea data-bind="${path}.point" style="min-height:60px" aria-label="Point">${esc(x.point)}</textarea>
-        ${every ? `<label class="hint tick"><input type="checkbox" data-bind="${path}.every" ${x.every ? "checked" : ""}> In every letter (otherwise about half)</label>` : ""}</div></div>`;
+        ${every ? `<label class="hint tick"><input type="checkbox" data-bind="${path}.every" ${x.every ? "checked" : ""}> Put in every letter (otherwise about half get it)</label>` : ""}</div></div>`;
   const kept = (a) => (a || []).filter(x => x.keep !== false && (x.label || x.text));
 
-  const who = `<div class="grid2">${["person|One writer is a…|e.g. member", "people|Several are…|e.g. members", "writer|In a letter, a writer says they are…|e.g. a member of the community", "decider|The letters ask…|e.g. the board", "org|What letters call the organisation|e.g. the Council"].map(x => { const [k, l, ph] = x.split("|"); const need = k === "people" || k === "decider"; return `<label class="f"><span>${l}${need ? REQ : ""}</span><input type="text" data-bind="plan.context.${k}" value="${esc(c[k] || "")}"${need ? ' aria-required="true"' : ""} placeholder="${ph}"></label>`; }).join("")}</div>
+  const who = `<div class="grid2">${["person|What do you call one of your writers?|e.g. member", "people|And several of them?|e.g. members", "writer|How does a writer describe themselves in a letter?|e.g. a member of the community", "decider|Who are the letters asking?|e.g. the board", "org|What do the letters call the organisation?|e.g. the Council"].map(x => { const [k, l, ph] = x.split("|"); const need = k === "people" || k === "decider"; return `<label class="f"><span>${l}${need ? REQ : ""}</span>${k === "writer" ? `<textarea data-bind="plan.context.${k}" data-oneline rows="2" style="min-height:0" placeholder="${ph}">${esc(c[k] || "")}</textarea>` : `<input type="text" data-bind="plan.context.${k}" value="${esc(c[k] || "")}"${need ? ' aria-required="true"' : ""} placeholder="${ph}">`}</label>`; }).join("")}</div>
       <label class="pick" style="padding:10px 12px"><input type="checkbox" data-bind="plan.context.decided" ${c.decided ? "checked" : ""}> The decision has already been made (letters ask for it to be reversed)</label>
       <p class="sample">"I am ${esc(c.writer || "…")}." · "I ask ${esc(c.decider || "…")} to:"</p>
       ${field("brief.intro", "One-line intro under the headline", { area: true })}`;
@@ -591,7 +606,7 @@ function planEditor(P) {
 
   const points = `<div class="picks">${P.extra.map((o, i) => item(`plan.extra.${i}`, o, { every: true })).join("")}</div><div class="row"><button class="btn quiet sm" data-add="plan.extra">Add a point</button></div>`;
   const asks = `<p class="hint">The first one is in every letter; the others appear in some.</p>
-      <div class="picks">${P.asks.map((a, i) => `<div class="pick col">${keepBox(`plan.asks.${i}`, a)}<input type="text" data-bind="plan.asks.${i}.text" value="${esc(a.text)}"></div>`).join("")}</div>
+      <div class="picks">${P.asks.map((a, i) => `<div class="pick col">${keepBox(`plan.asks.${i}`, a)}<textarea data-bind="plan.asks.${i}.text" data-oneline rows="2" style="min-height:0" aria-label="Ask ${i + 1}">${esc(a.text)}</textarea></div>`).join("")}</div>
       <div class="row"><button class="btn quiet sm" data-add="plan.asks">Add an ask</button></div>`;
 
   const nf = S.facts.filter(f => f.include !== false && f.claim).length, kf = fields.filter(f => f.keep !== false);
@@ -713,10 +728,13 @@ const AFTER = {
       while ((card.scrollWidth > card.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1) && size > 10) { size -= 1; el.style.fontSize = size + "px"; }
     });
     fit(); document.fonts && document.fonts.ready.then(fit);
-    if (S.example) { const a = $("#gh-area"); if (a) a.innerHTML = `<p>This is the example, so publishing is switched off. You can still <button class="linkbtn" data-act="download">download the page</button> to look at it.</p><div class="row"><button class="btn" data-act="leaveExample">Start your own campaign</button></div>`; return; }
+    if (S.example) { const a = $("#gh-area"); if (a) a.innerHTML = `<p>This is the example, so publishing is switched off. The download link below still works, so you can look at the finished page.</p><div class="row"><button class="btn" data-act="leaveExample">Start your own campaign</button></div>`; return; }
     if (!acctMade()) {
       const a = $("#gh-area");
-      if (a) a.innerHTML = `<p>Before publishing, make the campaign's GitHub account, <b>${esc(S.brief.account)}</b>, and check it here.</p>` + acctCheckHtml();
+      if (a) a.innerHTML = (ACCOUNT_RE.test(S.brief.account) ? `<p>Before publishing, make the campaign's GitHub account, <b>${esc(S.brief.account)}</b>, and check it here.</p>`
+          : `<p>The page lives on a free GitHub account named after the campaign, so the group keeps it when people move on. Its name is the web address.</p>`)
+        + `<label class="f"><span>Account name</span><span class="prefix"><input type="text" data-bind="brief.account" value="${esc(S.brief.account)}" placeholder="e.g. SaveTheLibrary" autocapitalize="off" spellcheck="false" aria-label="GitHub account name"><span>.github.io</span></span></label><div id="acct-status" aria-live="polite">${acctStatus()}</div>`
+        + acctCheckHtml();
       return;
     }
     const token = sessionStorage.getItem("gh_token");
@@ -771,13 +789,15 @@ function readyCard(res, raw) {
   const letters = res.sections.find(x => x.name === "Letters"), sends = res.sections.find(x => x.name === "Send buttons");
   const guessed = people.filter(p => /guess/i.test(p.to_status || p.status || "")).length;
   const longLink = sends && sends.longest > 2000;
+  const openSugg = S.review.findings.filter(f => f.state === "open").length;
   const row = (ok, text, key, fix) => `<li class="${ok ? "r-ok" : "r-todo"}"><span class="tick" aria-hidden="true">${ok ? "✓" : "!"}</span><span>${text}</span>${key ? `<button class="linkbtn" data-go="${stepOf(key)}">${fix}</button>` : ""}</li>`;
   const rows = [
-    row(letters && letters.ok, letters && letters.ok ? "Letters checked: every test letter came out clean." : "Some test letters have problems.", "write", letters && letters.ok ? "Read them again" : "Fix them"),
+    row(letters && letters.ok, letters && letters.ok ? "Automatic checks passed on every test letter." : "Some test letters have problems.", "write", letters && letters.ok ? "Read them again" : "Fix them"),
+    ...(openSugg ? [row(false, `${openSugg} suggestion${openSugg === 1 ? "" : "s"} from the second opinion not looked at yet.`, "write", "Look at them")] : []),
     row(people.length > 0 && !guessed && (!sends || sends.ok), `${people.length} recipient${people.length === 1 ? "" : "s"} across ${raw.recipients.options.length} choice${raw.recipients.options.length === 1 ? "" : "s"}${guessed ? `, ${guessed} address${guessed === 1 ? "" : "es"} still to confirm` : ""}.`, "people", guessed ? "Confirm them" : "Edit recipients"),
     ...(longLink ? [row(false, "Some letters will be long email links (lots of recipients, or a long personal note). A few email apps don't open links that long, so supporters may need the Copy buttons. Fewer people in To and Cc helps.", "people", "Edit recipients")] : []),
     row(EMAIL_RE.test(S.brief.inbox), `A copy of every letter goes to <b>${esc(S.brief.inbox || "…")}</b>.`, "start", "Change"),
-    row(true, `The page will be at <b>${esc(pagesUrl(S.brief.account))}</b>.`, "", ""),
+    ACCOUNT_RE.test(S.brief.account) ? row(true, `The page will be at <b>${esc(pagesUrl(S.brief.account))}</b>.`, "", "") : row(false, "Choose the campaign's GitHub account name under Publish.", "", ""),
   ];
   const all = rows.every(r => r.includes('"r-ok"'));
   return `<div class="card ready"><h2>${all ? "Ready to publish" : "Almost ready"}</h2><ul class="ready-list">${rows.join("")}</ul></div>`;
@@ -857,7 +877,7 @@ function onBind(el) {
     while (all.some(x => x !== it && x.id === k)) k = base + "-" + n++;
     it.id = k;
   }
-  if (p === "brief.account") { $("#acct-status").innerHTML = acctStatus(); const b = document.querySelector('[data-act="checkAccount"]'); if (b) b.disabled = !ACCOUNT_RE.test(v); $("#acct-check").innerHTML = ""; }
+  if (p === "brief.account") { const as = $("#acct-status"); if (as) as.innerHTML = acctStatus(); const b = document.querySelector('[data-act="checkAccount"]'); if (b) b.disabled = !ACCOUNT_RE.test(v); const ac = $("#acct-check"); if (ac) ac.innerHTML = ""; }
   if (S.step === stepOf("people") && /^(recipients|brief\.inbox)/.test(p)) refreshPreview();
   if (S.step === stepOf("plan") && /^plan\.context\./.test(p)) { const smp = $(".sample"); if (smp) smp.textContent = `"I am ${S.plan.context.writer || "…"}." · "I ask ${S.plan.context.decider || "…"} to:"`; }
   if (S.step === stepOf("plan") && /^design\.strip\.cells$/.test(p)) { clearTimeout(onBind.t); onBind.t = setTimeout(() => { const y = scrollY; render(); scrollTo(0, y); }, 600); }
@@ -1150,7 +1170,7 @@ const ACTIONS = {
     const before = S, profile = S.profile;
     S = fresh(); S.profile = { ...profile, groupName: "Ashgrove Community Garden" };
     S.example = true;
-    Object.assign(S.brief, { title: "Keep Ashgrove Growing", inbox: "garden@example.org", account: "KeepAshgroveGrowing", accountMade: true, accountChecked: "keepashgrovegrowing" });
+    Object.assign(S.brief, { title: "Keep Ashgrove Growing", inbox: "garden@example.org", account: "KeepAshgroveGrowing", accountMade: false, accountChecked: "" });
     toast("Loading the example…");
     exampleLoading = true;
     try {
@@ -1184,11 +1204,13 @@ const ACTIONS = {
     } catch (_) { toast("The example reply couldn't be loaded. Check your connection and try again."); }
     finally { const was = exampleBusy; exampleBusy = false; if (was) render(); document.querySelectorAll('[data-act="exampleReply"]').forEach(b => { b.disabled = false; }); }
   },
-  reset() { if (confirm("Start again? This clears this campaign from this browser. Download a backup first if you might want it.")) restart(S.profile); },
+  reset() { if (confirm("Start again? This clears this campaign from this browser (your group's name is kept). Download a backup first if you might want it.")) restart(S.profile); },
 };
 
 document.addEventListener("input", (e) => {
   const t = e.target;
+  if (t.tagName === "TEXTAREA") fitBox(t);
+  if (t.dataset.oneline !== undefined && /\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, " ");
   if (t.dataset.bind !== undefined && t.type !== "radio" && t.type !== "checkbox") onBind(t);
   else if (t.dataset.paste) onPaste(t);
   else if (t.id === "visualReply") { clearTimeout(t._t); t._t = setTimeout(() => t.value.trim() && useVisualReply(t.value), 400); }
@@ -1310,7 +1332,7 @@ function openGuide(name) {
   const AUTH_ERRORS = { setup: "GitHub sign-in isn't set up on this builder yet. Use Download instead.", cancelled: "GitHub sign-in was cancelled.", expired: "Sign-in expired. Please try again.", unreachable: "Couldn't reach GitHub. Please try again.", rejected: "GitHub didn't accept the sign-in. Please try again." };
   if (h.get("auth_error")) {
     if (STEPS.slice(0, stepOf("publish")).every(st => st.done())) S.step = stepOf("publish");
-    const msg = Object.hasOwn(AUTH_ERRORS, h.get("auth_error")) ? AUTH_ERRORS[h.get("auth_error")] : "Sign-in didn't work. Please try again.";
+    const msg = Object.prototype.hasOwnProperty.call(AUTH_ERRORS, h.get("auth_error")) ? AUTH_ERRORS[h.get("auth_error")] : "Sign-in didn't work. Please try again.";
     setTimeout(() => toast(msg), 300);
   }
   if (h.has("auth_error")) history.replaceState(null, "", location.pathname);

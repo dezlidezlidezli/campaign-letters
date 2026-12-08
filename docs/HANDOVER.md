@@ -126,7 +126,7 @@ Almost every item here came from Malakai's feedback while iterating on the refer
 - **Every send button and "Copy letter" stay disabled until a first name is entered.** The status line says what's missing ("Add your first name.").
 - **Fallback when nothing opens.** If the page is still visible 1.5 seconds after a send tap, nothing opened, so show: "Nothing opened? Copy the letter and paste it into an email instead."
 - **Share prompt after sending.** If the page was hidden for more than a second and then comes back, the email app really opened. Then show "Sent it? Send this to a friend." with a Share button (`navigator.share`, only where supported) and Copy link. Don't show it on the tap itself.
-- **The campaign inbox is Bcc'd on every send button.** It's hidden from the draft preview but disclosed in one line under the buttons: "Letters sent from these buttons are Bcc'd to the campaign so we can count them."
+- **The campaign inbox is Bcc'd on every send button.** It's hidden from the draft preview but disclosed in one line under the buttons: "A copy of each letter sent from these buttons goes to the campaign (as a Bcc), so it can count them. Nothing else you type is shared."
 - **Students send letters themselves.** The page never sends on anyone's behalf.
 
 ### Letter variation

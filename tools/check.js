@@ -113,7 +113,7 @@ async function main() {
       }
       if (pg.$("oBody").textContent.includes(raw.campaign_inbox)) fails.push("Bcc address shown in the draft");
     }
-    if (!/Bcc'd to the campaign/.test(pg.$("mailto").parentNode.parentNode.textContent)) fails.push("Bcc disclosure line missing");
+    if (!/goes to the campaign \(as a Bcc\)/.test(pg.$("mailto").parentNode.parentNode.textContent)) fails.push("Bcc disclosure line missing");
     pg.close();
     report("Send links", fails, opts.map(o => `${o.label}: ${o.to.length} To, ${o.cc.length} Cc`).join("; "));
   }

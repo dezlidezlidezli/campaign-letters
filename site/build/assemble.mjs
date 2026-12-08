@@ -310,8 +310,10 @@ export const PALETTES = [
 
 // Greetings for each recipient choice. List names are the group's own labels ("All councillors"), so
 // they're never put into a greeting.
-export function greetingsFor(lists, org) {
-  const o = String(org || "").replace(/^the\s+/i, "");
+export function greetingsFor(lists, org, decider) {
+  const isBody = (x) => /\b(council|board|committee|senate|assembly|trust|executive|panel|commission|cabinet)$/i.test(x);
+  const d = String(decider || "").replace(/^the\s+/i, "");
+  const o = isBody(String(org || "").replace(/^the\s+/i, "")) || !isBody(d) ? String(org || "").replace(/^the\s+/i, "") : d;
   // "Dear members of the Council," reads naturally for a council, a board or a committee; "leadership" didn't
   // "members of" only fits a body ("the Council", "the Board"), not a school or a company
   const body = /\b(council|board|committee|senate|assembly|trust|executive|panel|commission|cabinet)$/i.test(o);
@@ -376,7 +378,7 @@ export function assemble(s) {
     ? { band: s.design.custom.toLowerCase(), accent: s.design.custom.toLowerCase(), accent_dark: lighten(s.design.custom) }
     : (PALETTES.find(p => p.name === s.design.palette) || PALETTES[0]);
   const groups = s.recipients.groups;
-  const options = recipientChoices(s.recipients).map(ch => ({ ...ch, greetings: greetingsFor(groups.filter(g => ch.groups.includes(g.id)), c.org) }));
+  const options = recipientChoices(s.recipients).map(ch => ({ ...ch, greetings: greetingsFor(groups.filter(g => ch.groups.includes(g.id)), c.org, c.decider) }));
   const A = planArgs(pl);
   const args = {};
   A.forEach(a => { const w = (G.args || {})[a.id]; args[a.id] = { label: a.label, primary: (w && w.primary) || [], extra: (w && w.extra) || [], secondary: (w && w.secondary) || [] }; });
@@ -474,7 +476,7 @@ export function contentForReview(raw) {
 // drop a sentence that repeats, or nearly repeats, one before it in the same passage
 const words = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 2);
 export function dropRepeats(text) {
-  const sents = text.split(/(?<=[.!?])\s+/);
+  const sents = text.replace(/([.!?])\s+/g, "$1\u0001").split("\u0001");
   if (sents.length < 2) return text;
   const kept = [];
   for (const t of sents) {

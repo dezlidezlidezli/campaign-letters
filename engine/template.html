@@ -151,7 +151,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
 .hdr:last-child { border-bottom: 0; }
 .hdr .k { font-size: .85rem; color: var(--muted); padding-top: 2px; }
 .hdr .v { font-size: .9rem; word-break: break-word; min-width: 0; }
-.hdr .v.addr { font-family: var(--mono); font-size: .78rem; padding-top: 3px; }
+.hdr .v.addr { font-family: var(--mono); font-size: .78rem; padding-top: 3px; word-break: normal; overflow-wrap: break-word; }
 .hdr .v.subj { font-weight: 700; }
 .letter {
   margin: 0; padding: 16px 14px 20px; white-space: pre-wrap; word-break: break-word; background: var(--paper);
@@ -262,7 +262,7 @@ input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2
             <button type="button" class="btn" id="copyLink">Copy link</button>
           </div>
         </div>
-        <p class="fine">{{fine_print}}Letters sent from these buttons are Bcc'd to the campaign so we can count them.</p>
+        <p class="fine">{{fine_print}}A copy of each letter sent from these buttons goes to the campaign (as a Bcc), so it can count them. Nothing else you type is shared.</p>
       </div>
     </section>
   </main>

@@ -21,7 +21,7 @@ export function textProblems(body, subject, raw) {
   // The greeting is built from recipients' names: stray punctuation there means a name was read wrongly
   const greet = body.split("\n")[0] || "";
   if (/[:;]\s*[,\s]|\(\s*\)|,\s*,|\s,/.test(greet.replace(/,$/, ""))) p.push({ kind: "greeting", text: "a greeting with stray punctuation (check the names on Recipients)", where: greet });
-  const sents = body.split(/(?<=[.!?;:])\s+/).map(s => s.replace(/^- |^\d+\. /, "").trim()).filter(s => s.length > 25);
+  const sents = body.replace(/([.!?;:])\s+/g, "$1\u0001").split("\u0001").map(s => s.replace(/^- |^\d+\. /, "").trim()).filter(s => s.length > 25);
   const dup = sents.find((x, i) => sents.indexOf(x) !== i);
   if (dup) p.push({ kind: "dup", text: "the same sentence twice", where: dup });
   for (const t of raw.do_not_mention || []) { const re = new RegExp(`\\b${String(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"); if (re.test(both)) add("banned", `a mention of "${t}"`, re); }
